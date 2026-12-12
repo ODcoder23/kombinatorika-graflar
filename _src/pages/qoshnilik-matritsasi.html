@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>Qo'shnilik Matritsasi Laboratoriyasi</title>
+<meta name="claude:search" content="Graf ma'lumotlar tuzilmalari laboratoriyasi: graf chiziladi va uning qo'shnilik matritsasi, qo'shnilar ro'yxati (Map), insidentlik matritsasi hamda xarakteristik ko'phadi quriladi. A ning k-darajasidagi element ikki tugun orasidagi k qadamli marshrutlar soni ekanligi barcha marshrutlarni sanash bilan tekshiriladi.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#5a3d8c, #b49be6); --accent-soft: light-dark(#ebe4f6, #2c2442); --bar: light-dark(#c3b2e2, #4d3e72); }
+.mats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 600px) { .mats { grid-template-columns: minmax(0, 1fr); } }
+.mats h3 { font: 600 italic 16px var(--f-display); margin: 0 0 8px; text-align: center; }
+.scroll { overflow-x: auto; }
+pre.map { margin: 0; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font: 13px/1.6 var(--f-mono); overflow-x: auto; }
+pre.map b { color: var(--accent); }
+.walks { display: flex; flex-wrap: wrap; gap: 5px; max-height: 180px; overflow: auto; }
+.walks span { font: 12px var(--f-mono); padding: 2px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); cursor: pointer; }
+.walks span.on { background: var(--hl); color: var(--panel); }
+.poly { font: 600 italic 20px var(--f-display); text-align: center; padding: 12px; background: var(--accent-soft); border-radius: 8px; overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Graf ma'lumotlar tuzilmalari · 9-mavzu · Matritsa, Map, ko'phad</div>
+  <h1>Qo'shnilik matritsasi: Aᵏ ning (i, j) elementi — i dan j ga boradigan k qadamli marshrutlar soni</h1>
+  <p class="lede">Bitta grafni kompyuterda besh xil saqlash mumkin: chizma, qo'shnilik matritsasi A, qo'shnilar ro'yxati (Map), insidentlik matritsasi B
+  va xarakteristik ko'phad. Grafni tahrirlang, k ni tanlang va matritsadagi katakni bosing: Aᵏ elementi barcha marshrutlarni bevosita sanash bilan tekshiriladi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field"><span class="lbl">Tayyor graflar</span><div class="presets" id="presets"></div></div>
+    <div class="field"><label class="mono" style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" id="dir" style="width:18px;height:18px"> Yo'naltirilgan graf (digraf)</label></div>
+    <div class="field">
+      <label for="kNum">Marshrut uzunligi (k)</label>
+      <div class="row"><input type="number" id="kNum" min="1" max="10" value="3"><input type="range" id="kRange" min="1" max="10" value="3" aria-label="k"></div>
+    </div>
+    <div class="field">
+      <span class="lbl">Juftlik (i → j)</span>
+      <div class="row"><select id="si" style="width:90px"></select><span>→</span><select id="sj" style="width:90px"></select></div>
+    </div>
+    <h2 style="margin-top:6px" id="walkTitle">Marshrutlar</h2>
+    <div class="walks" id="walks"></div>
+    <p class="hint">Marshrutni bosing — u grafda ko'rinadi.</p>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kW">—</div><div class="l" id="kWL">(Aᵏ)ᵢⱼ — marshrutlar</div></div>
+      <div class="card kpi"><div class="v" id="kTri">—</div><div class="l">Uchburchaklar tr(A³)/6</div></div>
+      <div class="card kpi"><div class="v" id="kMemM">—</div><div class="l">Matritsa xotirasi n²</div></div>
+      <div class="card kpi"><div class="v" id="kMemL">—</div><div class="l">Ro'yxat xotirasi n + 2|E|</div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="gmodes">
+        <div class="seg" id="modeSeg"><button data-m="edit" class="on">Chizish</button><button data-m="del">O'chirish</button></div>
+        <button class="btn ghost" id="clearBtn" style="width:auto;min-height:36px;padding:6px 12px">Tozalash</button>
+        <span class="hint" id="gInfo" style="margin:0"></span>
+      </div>
+      <svg class="graph" id="graph" role="img" aria-label="Graf"></svg>
+      <div class="legend"><span style="--c:var(--accent)">Boshlang'ich i</span><span style="--c:var(--hl)">Oxirgi j / tanlangan marshrut</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="card">
+  <h2 id="matTitle">Qo'shnilik matritsasi va uning darajasi</h2>
+  <div class="mats">
+    <div><h3>A</h3><div class="scroll"><table class="mat" id="matA"></table></div></div>
+    <div><h3 id="akTitle">Aᵏ</h3><div class="scroll"><table class="mat" id="matK"></table></div></div>
+  </div>
+  <p class="note" id="matNote"></p>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Qo'shnilar ro'yxati (Map / lug'at)</h2>
+    <pre class="map" id="map"></pre>
+    <p class="note">Python: <span class="mono">graph[u]</span> — O(1) da qo'shnilar ro'yxati. Siyrak graflarda (|E| ≪ n²) xotira matritsadan ancha kam.</p>
+  </div>
+  <div class="card">
+    <h2 id="incTitle">Insidentlik matritsasi B (|V| × |E|)</h2>
+    <div class="scroll"><table class="mat" id="matB"></table></div>
+    <p class="note" id="incNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Xarakteristik ko'phad P(λ) = det(λI − A)</h2>
+    <div class="poly" id="poly"></div>
+    <table class="steps" id="polyT" style="margin-top:12px"></table>
+    <p class="note">Faddeev–LeVerrier algoritmi bilan aniq butun sonlarda hisoblandi. Yo'naltirilmagan oddiy grafda λⁿ⁻² oldidagi son <b>−|E|</b>,
+    λⁿ⁻³ oldidagi son esa <b>−2 × (uchburchaklar soni)</b>.</p>
+  </div>
+  <div class="card stats">
+    <h2>Tuzilmalarni solishtirish</h2>
+    <table class="steps" id="cmp"></table>
+    <dl id="stats" style="margin-top:14px"></dl>
+  </div>
+</section>
+
+<footer>Qo'shnilik matritsasi laboratoriyasi · graf ma'lumotlar tuzilmalari · 9-mavzu: Graflar uchun ma'lumotlar tuzilmalari</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const W = 760, H = 380;
+const E = a => a.map(([u, v]) => ({ u, v }));
+const PRESETS = {
+  "Olmos (etalon)": { pos: [[250, 80], [510, 80], [250, 300], [510, 300]], edges: E([[0, 1], [0, 2], [0, 3], [1, 3], [2, 3]]) },
+  "K₄": { pos: circlePos(4, W, H), edges: E([[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]) },
+  "C₅": { pos: circlePos(5, W, H), edges: E([[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]]) },
+  "Yulduz K₁,₄": { pos: [[380, 190], [380, 50], [560, 190], [380, 330], [200, 190]], edges: E([[0, 1], [0, 2], [0, 3], [0, 4]]) },
+  "Digraf sikl": { pos: circlePos(4, W, H), edges: E([[0, 1], [1, 2], [2, 3], [3, 0], [0, 2]]), dir: true },
+  "Kub Q₃": { pos: [[200, 300], [420, 300], [200, 90], [420, 90], [330, 340], [560, 340], [330, 140], [560, 140]], edges: E([[0, 1], [0, 2], [1, 3], [2, 3], [4, 5], [4, 6], [5, 7], [6, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) }
+};
+const state = { G: null, mode: "edit", k: 3, i: 0, j: 3, preset: "Olmos (etalon)", walk: -1 };
+
+function load(name) {
+  const P = PRESETS[name]; state.preset = name;
+  state.G = { pos: P.pos.map(p => p.slice()), labels: P.pos.map((_, i) => String(i + 1)), edges: P.edges.map(e => ({ ...e })), directed: !!P.dir };
+  $("dir").checked = !!P.dir; state.i = 0; state.j = Math.min(3, P.pos.length - 1); state.walk = -1; ed.clear(); render();
+}
+$("presets").innerHTML = Object.keys(PRESETS).map(k => `<button data-p="${k}">${k}</button>`).join("");
+$("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (b) load(b.dataset.p); });
+$("dir").addEventListener("change", () => { state.G.directed = $("dir").checked; state.preset = null; render(); });
+$("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.m; document.querySelectorAll("#modeSeg button").forEach(x => x.classList.toggle("on", x === b)); ed.clear(); redraw(); });
+$("clearBtn").addEventListener("click", () => { state.G = { pos: [], labels: [], edges: [], directed: $("dir").checked }; state.preset = null; render(); });
+$("kNum").addEventListener("input", e => { const v = +e.target.value; if (v >= 1 && v <= 10) { state.k = v; state.walk = -1; render(false); } });
+$("kRange").addEventListener("input", e => { state.k = +e.target.value; state.walk = -1; render(); });
+$("si").addEventListener("change", e => { state.i = +e.target.value; state.walk = -1; render(); });
+$("sj").addEventListener("change", e => { state.j = +e.target.value; state.walk = -1; render(); });
+
+const ed = graphEditor($("graph"), { G: () => state.G, redraw, changed: () => { state.preset = null; state.walk = -1; render(); }, mode: () => state.mode, label: i => String(i + 1), relabel: true, maxN: 12 });
+
+function adjM(G) { const n = G.pos.length, A = Array.from({ length: n }, () => new Array(n).fill(0n)); G.edges.forEach(e => { A[e.u][e.v] += 1n; if (!G.directed && e.u !== e.v) A[e.v][e.u] += 1n; }); return A; }
+const mul = (X, Y) => X.map((r, i) => Y[0] ? Y[0].map((_, j) => r.reduce((s, x, t) => s + x * Y[t][j], 0n)) : []);
+function power(A, k) { let R = A; for (let t = 1; t < k; t++) R = mul(R, A); return R; }
+function walksList(G, i, j, k, limit) {
+  const Adj = adjList(G), out = [];
+  (function rec(u, path) { if (out.length >= limit) return; if (path.length === k + 1) { if (u === j) out.push(path.slice()); return; } for (const { v } of Adj[u]) { path.push(v); rec(v, path); path.pop(); } })(i, [i]);
+  return out;
+}
+function charPoly(A) { // Faddeev–LeVerrier: c[0]=1, M_k = A·M_{k-1} + c_{n-k+1} I, c_{n-k} = −tr(A·M_k)/k
+  const n = A.length; if (!n) return [1n];
+  const I = A.map((r, i) => r.map((_, j) => i === j ? 1n : 0n)), c = [1n];
+  let M = I.map(r => r.slice());
+  for (let k = 1; k <= n; k++) {
+    const AM = mul(A, M), tr = AM.reduce((s, r, i) => s + r[i], 0n), ck = -tr / BigInt(k);
+    c.push(ck); M = AM.map((r, i) => r.map((x, j) => x + (i === j ? ck : 0n)));
+  }
+  return c; // λ^n + c1 λ^{n-1} + ...
+}
+
+let walks = [];
+function redraw() {
+  const G = state.G, w = walks[state.walk];
+  const onE = new Set(), seq = w || [];
+  for (let t = 0; t + 1 < seq.length; t++) { const a = seq[t], b = seq[t + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (!G.directed && e.u === b && e.v === a)); if (j >= 0) onE.add(j); }
+  drawGraph($("graph"), G, { W, H, nodeCls: i => (i === state.i ? "on" : i === state.j ? "hl" : "") + (i === ed.sel ? " sel" : ""), edgeCls: j => onE.has(j) ? "hl" : "", empty: "Bo'sh joyni bosib tugun qo'shing" });
+  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+}
+
+function render(sync = true) {
+  const G = state.G, n = G.pos.length, m = G.edges.length, k = state.k;
+  if (sync) $("kNum").value = k; $("kRange").value = k;
+  state.i = Math.min(state.i, Math.max(0, n - 1)); state.j = Math.min(state.j, Math.max(0, n - 1));
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === state.preset));
+  const opts = G.labels.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join("");
+  $("si").innerHTML = opts; $("sj").innerHTML = opts; $("si").value = state.i; $("sj").value = state.j;
+  const A = adjM(G), Ak = n ? power(A, k) : [], A3 = n ? power(A, 3) : [];
+  const val = n ? Ak[state.i][state.j] : 0n, { i, j } = state;
+  walks = n ? walksList(G, i, j, k, 400) : [];
+  $("kW").textContent = big(val); $("kWL").textContent = `(A${sup(k)})${sub(i + 1)},${sub(j + 1)} — ${k} qadamli marshrutlar`;
+  const tri = n && !G.directed ? A3.reduce((s, r, t) => s + r[t], 0n) / 6n : null;
+  $("kTri").textContent = tri === null ? "—" : String(tri);
+  $("kMemM").textContent = `${n * n} katak`; $("kMemL").textContent = `${n + (G.directed ? m : 2 * m)} yozuv`;
+  $("walkTitle").textContent = `Marshrutlar ${G.labels[i] || ""} → ${G.labels[j] || ""} · ${walks.length}${BigInt(walks.length) < val ? "+" : ""} ta`;
+  $("walks").innerHTML = walks.map((w, t) => `<span data-w="${t}" class="${t === state.walk ? "on" : ""}">${w.map(x => G.labels[x]).join("→")}</span>`).join("") || `<span style="background:transparent;color:var(--muted)">${k} qadamli marshrut yo'q</span>`;
+  redraw();
+
+  // Matritsalar
+  const matHtml = (M, hl) => `<tr><th></th>${G.labels.map(l => `<th>${esc(l)}</th>`).join("")}</tr>` + M.map((r, a) => `<tr><th>${esc(G.labels[a])}</th>${r.map((x, b) => `<td data-a="${a}" data-b="${b}" class="${hl && a === i && b === j ? "sel" : x ? "nz" : ""}">${big(x, 6)}</td>`).join("")}</tr>`).join("");
+  $("matA").innerHTML = n ? matHtml(A, false) : "<tr><td>—</td></tr>";
+  $("matK").innerHTML = n ? matHtml(Ak, true) : "<tr><td>—</td></tr>";
+  $("akTitle").textContent = `A${sup(k)}`;
+  $("matTitle").textContent = `Qo'shnilik matritsasi va uning ${k}-darajasi · ${n}×${n}`;
+  const Ak1 = n && k > 1 ? power(A, k - 1) : null;
+  $("matNote").innerHTML = n ? `Katakni bosing. Nega ko'paytirish ishlaydi: (A${sup(k)})${sub(i + 1)},${sub(j + 1)} = Σ<sub>t</sub> A${sub(i + 1)},${sub("t")} · (A${sup(k - 1)})${sub("t")},${sub(j + 1)}${Ak1 ? ` = ${A[i].map((x, t) => `${x}·${Ak1[t][j]}`).join(" + ")} = <b>${big(val)}</b>` : ""} — birinchi qadam t ga, qolgan ${k - 1} qadam t dan j ga (ko'paytirish qoidasi). ` +
+    `Bevosita sanash: <b>${walks.length}${BigInt(walks.length) < val ? "+" : ""}</b> ta marshrut ${BigInt(walks.length) === val ? '<span style="color:var(--ok);font-weight:600">mos ✓</span>' : walks.length >= 400 ? "(ro'yxat 400 tada to'xtatildi)" : "✗"}.` : "";
+
+  // Map
+  const Adj = adjList(G);
+  $("map").innerHTML = "graph = {\n" + G.labels.map((l, t) => `  <b>${esc(l)}</b>: [${Adj[t].map(x => G.labels[x.v]).join(", ")}],`).join("\n") + "\n}";
+
+  // Insidentlik
+  if (m) {
+    $("matB").innerHTML = `<tr><th></th>${G.edges.map((_, t) => `<th>e${sub(t + 1)}</th>`).join("")}</tr>` +
+      G.labels.map((l, a) => `<tr><th>${esc(l)}</th>${G.edges.map(e => { let v = 0; if (G.directed) v = e.u === a && e.v === a ? 0 : e.u === a ? 1 : e.v === a ? -1 : 0; else v = (e.u === a ? 1 : 0) + (e.v === a ? 1 : 0); return `<td class="${v ? "nz" : ""}">${v === -1 ? "−1" : v}</td>`; }).join("")}</tr>`).join("");
+    $("incNote").innerHTML = G.directed ? `Digrafda yoy boshlanadigan tugun +1, kiradigan tugun −1. Har bir ustun yig'indisi 0 — Kirxgof tok qonuni shu matritsa bilan yoziladi.`
+      : `Har bir ustunda aynan ikkita 1 (qirraning ikki uchi), shuning uchun barcha elementlar yig'indisi 2|E| = ${2 * m}. Qator yig'indisi — tugun darajasi. ` +
+        `Qirralar: ${G.edges.map((e, t) => `e${sub(t + 1)}=(${G.labels[e.u]},${G.labels[e.v]})`).join(", ")}.`;
+  } else { $("matB").innerHTML = "<tr><td>qirra yo'q</td></tr>"; $("incNote").textContent = ""; }
+  $("incTitle").textContent = `Insidentlik matritsasi B (${n} × ${m})`;
+
+  // Ko'phad
+  const c = charPoly(A);
+  const term = (co, p) => { if (co === 0n) return ""; const s = co < 0n ? " − " : " + ", a = co < 0n ? -co : co; return s + (a === 1n && p ? "" : a) + (p ? "λ" + (p > 1 ? sup(p) : "") : ""); };
+  let poly = n ? "λ" + (n > 1 ? sup(n) : "") + c.slice(1).map((co, t) => term(co, n - t - 1)).join("") : "1";
+  $("poly").textContent = `P(λ) = ${poly}`;
+  const ck = (a, b) => a === b ? `<span style="color:var(--ok);font-weight:600">✓</span>` : "";
+  $("polyT").innerHTML = `<tr><th>Koeffitsient</th><th>Qiymat</th><th>Ma'nosi</th></tr>
+    <tr><td class="mono">λ${sup(n)}</td><td class="n">1</td><td>tugunlar soni n = ${n}</td></tr>
+    ${n >= 1 ? `<tr><td class="mono">λ${sup(n - 1)}</td><td class="n">${c[1] ?? 0}</td><td>−tr(A) = sirtmoqlar soni bilan ${ck(c[1] ?? 0n, -A.reduce((s, r, t) => s + r[t], 0n))}</td></tr>` : ""}
+    ${n >= 2 ? `<tr><td class="mono">λ${sup(n - 2)}</td><td class="n">${c[2]}</td><td>${G.directed ? "digrafda boshqacha" : `−|E| = −${m} ${ck(c[2], -BigInt(m))}`}</td></tr>` : ""}
+    ${n >= 3 ? `<tr><td class="mono">λ${sup(n - 3)}</td><td class="n">${c[3]}</td><td>${G.directed ? "—" : `−2 · uchburchaklar = −2·${tri} ${ck(c[3], -2n * (tri ?? 0n))}`}</td></tr>` : ""}`;
+
+  // Solishtirish
+  const deg = Adj.map(a => a.length), avg = n ? (deg.reduce((a, b) => a + b, 0) / n).toFixed(1) : 0;
+  $("cmp").innerHTML = `<tr><th>Amal</th><th>Matritsa</th><th>Ro'yxat (Map)</th></tr>
+    <tr><td>Xotira</td><td class="mono">O(n²) = ${n * n}</td><td class="mono">O(n+m) = ${n + (G.directed ? m : 2 * m)}</td></tr>
+    <tr><td>(u, v) qirra bormi?</td><td class="mono">O(1)</td><td class="mono">O(deg u) ≈ ${avg}</td></tr>
+    <tr><td>u ning qo'shnilari</td><td class="mono">O(n) = ${n}</td><td class="mono">O(deg u) ≈ ${avg}</td></tr>
+    <tr><td>k qadamli marshrutlar</td><td class="mono">Aᵏ, O(n³ log k)</td><td class="mono">DFS, eksponensial</td></tr>`;
+  $("stats").innerHTML = `<dt>Zichlik</dt><dd>${n > 1 ? (m / (G.directed ? n * (n - 1) : n * (n - 1) / 2)).toFixed(3) : "—"}</dd>
+    <dt>Matritsadagi nollar</dt><dd>${n ? A.flat().filter(x => x === 0n).length : 0} / ${n * n}</dd>
+    <dt>Simmetrikmi (A = Aᵀ)</dt><dd>${A.every((r, a) => r.every((x, b) => x === A[b][a])) ? "ha — yo'naltirilmagan" : "yo'q — digraf"}</dd>
+    <dt>Σ (A²)ᵢᵢ</dt><dd>${n ? power(A, 2).reduce((s, r, t) => s + r[t], 0n) : 0}${G.directed ? "" : ` = 2|E| = ${2 * m}`}</dd>`;
+}
+$("walks").addEventListener("click", e => { const s = e.target.closest("[data-w]"); if (!s) return; state.walk = state.walk === +s.dataset.w ? -1 : +s.dataset.w; document.querySelectorAll("#walks span").forEach(x => x.classList.toggle("on", +x.dataset.w === state.walk)); redraw(); });
+$("matK").addEventListener("click", e => { const td = e.target.closest("td[data-a]"); if (!td) return; state.i = +td.dataset.a; state.j = +td.dataset.b; state.walk = -1; render(); });
+$("matA").addEventListener("click", e => { const td = e.target.closest("td[data-a]"); if (!td) return; state.i = +td.dataset.a; state.j = +td.dataset.b; state.walk = -1; render(); });
+
+load("Olmos (etalon)");
+}
+</script>
+</body>
+</html>

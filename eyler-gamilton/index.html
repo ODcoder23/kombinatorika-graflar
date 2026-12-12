@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+<title>Eyler va Gamilton Laboratoriyasi</title>
+<meta name="claude:search" content="Eyler va Gamilton sikllari laboratoriyasi: graf chiziladi yoki tayyor graf tanlanadi, Fleri algoritmi barcha qirralarni bir martadan aylanib chiqadi, backtracking esa Gamilton siklini qidiradi. Yo'l animatsiya bilan ko'rsatiladi, Dirak va Ore shartlari, to'ldiruvchi graf va qadamlar jadvali beriladi.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: light-dark(#f6f5f1, #12161b);
+  --panel: light-dark(#ffffff, #1a2027);
+  --ink: light-dark(#1d232b, #e6e9ed);
+  --muted: light-dark(#5f6b78, #95a1ae);
+  --line: light-dark(#e2dfd6, #2c343e);
+  --grid: light-dark(#ecebe5, #242b34);
+  --accent: light-dark(#2456a6, #7aa7ec);
+  --accent-soft: light-dark(#dfe8f6, #22324a);
+  --hl: light-dark(#c8572b, #f08a5d);
+  --hl-soft: light-dark(#f8e4da, #3d2a22);
+  --ok: light-dark(#2f7d4f, #6cc08f);
+  --ok-soft: light-dark(#dcefe3, #1f3529);
+  --bar: light-dark(#9db4d8, #3f5c86);
+  --shadow: 0 1px 2px rgba(20, 30, 40, .06), 0 4px 16px rgba(20, 30, 40, .05);
+  --f-display: "IBM Plex Serif", Georgia, serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
+}
+:root[data-theme="dark"] { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
+:root[data-theme="light"] { color-scheme: light; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; overflow-x: clip; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mono { font-family: var(--f-mono); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 26px; }
+.eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: clamp(26px, 4vw, 38px); margin: 6px 0 8px; line-height: 1.15; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 780px; margin: 0; }
+h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); min-width: 0; }
+.grid { display: grid; gap: 18px; }
+.top { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
+.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 860px) { .top, .two, .three { grid-template-columns: minmax(0, 1fr); } }
+section { margin-top: 18px; }
+
+/* Masala sharti */
+.problem { font-size: 15px; margin: 0 0 16px; padding: 12px 14px; background: var(--accent-soft); border-radius: 8px; }
+.problem b { color: var(--accent); }
+
+/* Boshqaruv */
+.field { margin-bottom: 18px; }
+.field > label, .field > .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+input[type=number], input[type=text], select, textarea {
+  font: 600 22px var(--f-mono); padding: 6px 8px; text-align: center; width: 90px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+input[type=text], textarea { font-size: 16px; width: 100%; text-align: left; }
+select { font-size: 15px; width: 100%; text-align: left; padding: 8px 10px; }
+textarea { font: 14px/1.5 var(--f-mono); resize: vertical; min-height: 80px; }
+input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.range-lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.err { color: var(--hl); font-size: 13px; min-height: 20px; margin-top: 4px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--ink); padding: 8px 6px; font: inherit; font-size: 14px; cursor: pointer; border-right: 1px solid var(--line); min-height: 38px; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--accent); color: var(--panel); font-weight: 600; }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.presets button {
+  border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 99px;
+  padding: 5px 12px; font: 13px var(--f-mono); cursor: pointer; min-height: 32px;
+}
+.presets button.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.btn {
+  width: 100%; border: 0; border-radius: 8px; padding: 11px 14px; font: 600 15px var(--f-body);
+  background: var(--ink); color: var(--panel); cursor: pointer; min-height: 42px;
+}
+.btn:hover { opacity: .9; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.acc { background: var(--accent); color: var(--panel); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btns .btn { width: auto; flex: 1; min-width: 96px; }
+
+/* KPI */
+.kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi { padding: 16px; }
+.kpi .v { font-family: var(--f-mono); font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.kpi .l { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.kpi.main { background: var(--hl-soft); border-color: transparent; }
+.kpi.main .v { color: var(--hl); }
+.verify { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.chip { font: 12px var(--f-mono); padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.chip.bad { background: var(--hl-soft); color: var(--hl); }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+
+/* Grafik */
+.chart-wrap { position: relative; overflow-x: auto; }
+svg.chart { width: 100%; min-width: 480px; height: auto; display: block; }
+svg.chart text { font-family: var(--f-mono); font-size: 11px; fill: var(--muted); }
+svg.chart .bar { fill: var(--bar); cursor: pointer; transition: fill .15s; }
+svg.chart .bar:hover { fill: var(--accent); }
+svg.chart .bar.sel { fill: var(--hl); }
+svg.chart .gl { stroke: var(--grid); }
+svg.chart .ax { stroke: var(--line); }
+svg.chart .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+svg.chart .ln2 { fill: none; stroke: var(--hl); stroke-width: 2; }
+svg.chart .dash { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .6; }
+svg.chart .area { fill: var(--accent); opacity: .08; }
+svg.chart .pt { fill: var(--hl); stroke: var(--panel); stroke-width: 2; }
+svg.chart .emp { fill: var(--ok); }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; background: var(--c); }
+.legend .line::before { height: 3px; width: 14px; vertical-align: 3px; }
+.legend .dashl::before { height: 0; border-top: 2px dashed var(--ink); border-radius: 0; vertical-align: 3px; background: none; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); padding: 6px 10px; border-radius: 6px;
+  font: 12px var(--f-mono); white-space: nowrap; transform: translate(-50%, -115%); opacity: 0; transition: opacity .1s; z-index: 5;
+}
+
+/* Formula */
+.formula {
+  font-family: var(--f-display); font-style: italic; font-size: 17px; text-align: center;
+  padding: 14px; background: var(--accent-soft); border-radius: 8px; margin-bottom: 14px; overflow-x: auto;
+}
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; }
+.frac span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 6px; }
+.steps { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.steps td, .steps th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.steps th { font-size: 12px; color: var(--muted); font-weight: 500; }
+.steps td.n { text-align: right; font-family: var(--f-mono); }
+.steps td.nw { white-space: nowrap; }
+.steps tr.total td { border-bottom: 0; font-weight: 700; }
+.steps tr.cur td { background: var(--hl-soft); }
+.note { font-size: 13px; color: var(--muted); margin: 12px 0 0; max-width: 75ch; }
+.note b { color: var(--ink); }
+pre.code {
+  margin: 0; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  font: 13px/1.6 var(--f-mono); overflow-x: auto; color: var(--ink);
+}
+pre.code .k { color: var(--accent); font-weight: 600; }
+pre.code .c { color: var(--muted); font-style: italic; }
+pre.code .hl { background: var(--hl-soft); color: var(--hl); border-radius: 3px; }
+
+/* Ro'yxat / jadval */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar input[type=text] { width: auto; flex: 1; min-width: 180px; font-size: 14px; padding: 8px 10px; }
+.toolbar .count { font: 13px var(--f-mono); color: var(--muted); }
+.tbl-wrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-radius: 8px; }
+table.dist { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.dist th, table.dist td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.dist th { color: var(--muted); font-weight: 500; font-size: 12px; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+table.dist td.l, table.dist th.l { text-align: left; }
+table.dist td.c, table.dist th.c { text-align: center; }
+table.dist td { font-family: var(--f-mono); }
+table.dist tr[data-i] { cursor: pointer; }
+table.dist tbody tr:hover td { background: var(--accent-soft); }
+table.dist tr.sel td { background: var(--hl-soft); font-weight: 600; }
+.mini { display: inline-block; height: 8px; background: var(--bar); border-radius: 2px; vertical-align: middle; }
+tr.sel .mini { background: var(--hl); }
+
+.stats dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 14px; }
+.stats dt { color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Matritsa */
+table.mat { border-collapse: collapse; font: 13px var(--f-mono); margin: 0 auto; font-variant-numeric: tabular-nums; }
+table.mat td, table.mat th { width: 34px; height: 30px; text-align: center; border: 1px solid var(--line); }
+table.mat th { color: var(--muted); font-weight: 500; background: var(--bg); }
+table.mat td.nz { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+table.mat td.sel { background: var(--hl); color: var(--panel); }
+table.mat td { cursor: pointer; }
+
+/* Navbat / stek */
+.tape { display: flex; gap: 6px; flex-wrap: wrap; min-height: 34px; align-items: center; }
+.tape span { font: 600 13px var(--f-mono); padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+.tape span.hl { background: var(--hl); color: var(--panel); }
+.tape .empty { background: transparent; color: var(--muted); font-weight: 400; padding: 4px 0; }
+.log { max-height: 260px; overflow: auto; font: 13px/1.6 var(--f-mono); margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; list-style: none; }
+.log li { padding: 1px 0; color: var(--muted); }
+.log li.cur { color: var(--hl); font-weight: 600; }
+
+/* Graf */
+svg.graph { width: 100%; height: auto; display: block; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+svg.graph .nd { cursor: pointer; }
+svg.graph .nd circle { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6; transition: fill .2s; }
+svg.graph .nd text { font: 600 13px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+svg.graph .nd .tag { font: 600 11px var(--f-mono); fill: var(--hl); }
+svg.graph .nd.soft circle { fill: var(--accent-soft); stroke: var(--accent); }
+svg.graph .nd.on circle { fill: var(--accent); stroke: var(--accent); }
+svg.graph .nd.on > text:not(.tag) { fill: var(--panel); }
+svg.graph .nd.hl circle { fill: var(--hl); stroke: var(--hl); }
+svg.graph .nd.hl > text:not(.tag) { fill: var(--panel); }
+svg.graph .nd.sel circle { stroke: var(--hl); stroke-width: 3.5; }
+svg.graph .ed { stroke: var(--muted); stroke-width: 2; fill: none; opacity: .75; }
+svg.graph .ed.on { stroke: var(--accent); stroke-width: 4; opacity: 1; }
+svg.graph .ed.hl { stroke: var(--hl); stroke-width: 4.5; opacity: 1; }
+svg.graph .ed.dim { opacity: .2; }
+svg.graph .ehit { stroke: transparent; stroke-width: 14; fill: none; cursor: pointer; }
+svg.graph .wl rect { fill: var(--panel); stroke: var(--line); }
+svg.graph .wl text { font: 600 11px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+svg.graph .wl.hl text { fill: var(--hl); }
+svg.graph .bgtxt { font: 12px var(--f-body); fill: var(--muted); }
+.gmodes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.gmodes .seg { flex: none; }
+.gmodes .seg button { padding: 6px 12px; }
+
+footer { margin-top: 36px; color: var(--muted); font-size: 12px; text-align: center; }
+footer a { color: var(--accent); }
+
+:root { --accent: light-dark(#b23a48, #f08a96); --accent-soft: light-dark(#f8e1e4, #3f2226); --bar: light-dark(#e8b4bb, #6e3740); --hl: light-dark(#1d6fa3, #6fb7e6); --hl-soft: light-dark(#dbeaf5, #1c3345); }
+.ck { color: var(--ok); font-weight: 600; } .no { color: var(--accent); font-weight: 600; }
+.verdict { padding: 12px 14px; border-radius: 8px; font-size: 14px; margin-top: 12px; background: var(--bg); border: 1px solid var(--line); }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Graflar ustida amallar · 10-mavzu · Marshrutlar, zanjirlar, sikllar</div>
+  <h1>Eyler va Gamilton: barcha qirralarni yoki barcha tugunlarni bir martadan aylanib chiqish mumkinmi?</h1>
+  <p class="lede"><b>Eyler sikli</b> har bir qirradan bir marta o'tadi: mezon oddiy — graf bog'lamli va barcha darajalar juft. <b>Gamilton sikli</b> har bir tugunga bir marta
+  kiradi: oddiy mezon yo'q, faqat yetarli shartlar (Dirak, Ore) va qidiruv. Grafni tanlang, vazifani belgilang va algoritm yo'lni qanday qurishini qadamma-qadam kuzating.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field"><span class="lbl">Tayyor graflar</span><div class="presets" id="presets"></div></div>
+    <div class="field"><span class="lbl">Vazifa</span><div class="seg" id="taskSeg"><button data-t="euler" class="on">Eyler (qirralar)</button><button data-t="ham">Gamilton (tugunlar)</button></div></div>
+    <div class="field"><label for="start">Boshlang'ich tugun</label><select id="start"></select></div>
+    <div class="field">
+      <label for="speed">Animatsiya tezligi</label>
+      <input type="range" id="speed" min="60" max="900" value="500" style="width:100%" aria-label="Tezlik">
+    </div>
+    <div class="btns"><button class="btn ghost" id="resetBtn">⟲</button><button class="btn ghost" id="prevBtn">←</button><button class="btn ghost" id="nextBtn">→</button><button class="btn acc" id="playBtn">▶ Yurish</button></div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kEu">—</div><div class="l">Eyler</div></div>
+      <div class="card kpi"><div class="v" id="kHam">—</div><div class="l">Gamilton</div></div>
+      <div class="card kpi"><div class="v" id="kOdd">—</div><div class="l">Toq darajali tugunlar</div></div>
+      <div class="card kpi"><div class="v" id="kSteps">—</div><div class="l">Backtracking qadamlari</div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="gmodes">
+        <div class="seg" id="modeSeg"><button data-m="edit" class="on">Chizish</button><button data-m="del">O'chirish</button></div>
+        <button class="btn ghost" id="clearBtn" style="width:auto;min-height:36px;padding:6px 12px">Tozalash</button>
+        <span class="hint" id="gInfo" style="margin:0"></span>
+      </div>
+      <svg class="graph" id="graph" role="img" aria-label="Graf"></svg>
+      <div class="legend"><span style="--c:var(--accent)">O'tilgan qirralar / tugunlar</span><span style="--c:var(--hl)">Joriy tugun va oxirgi qadam</span><span style="--c:var(--muted)">Qirra ustidagi son — o'tish tartibi</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2 id="logTitle">Qadamlar</h2>
+    <table class="steps" id="log"></table>
+  </div>
+  <div class="card">
+    <h2 id="algoTitle">Algoritm</h2>
+    <pre class="code" id="code"></pre>
+    <p class="note" id="algoNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card stats">
+    <h2>Shartlar tekshiruvi</h2>
+    <dl id="stats"></dl>
+    <p class="note">Dirak: n ≥ 3 va har bir deg(v) ≥ n/2 ⇒ Gamilton sikli bor. Ore: qo'shni bo'lmagan har bir juftlik uchun deg(u) + deg(v) ≥ n ⇒ bor.
+    Bu shartlar <b>yetarli, lekin zarur emas</b>: C₆ ularni qanoatlantirmaydi, lekin o'zi Gamilton sikli.</p>
+  </div>
+  <div class="card">
+    <h2 id="compTitle">To'ldiruvchi graf Ḡ</h2>
+    <svg class="graph" id="comp" role="img" aria-label="To'ldiruvchi graf"></svg>
+    <p class="note" id="compNote"></p>
+  </div>
+</section>
+
+<footer>Eyler va Gamilton laboratoriyasi · Fleri algoritmi va backtracking · 10-mavzu: Graflar ustida amallar, Eyler va Gamilton sikllari</footer>
+</div>
+
+<script>
+/* ===== Umumiy yordamchilar (barcha laboratoriyalar uchun) ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = x => (typeof x === "bigint" ? x : Number(x)).toLocaleString("ru-RU").replace(/[  ]/g, " ");
+const fmtPct = (p, d = 2) => (p * 100).toFixed(d) + "%";
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹", SUB = "₀₁₂₃₄₅₆₇₈₉";
+const sup = s => String(s).replace(/[\d-]/g, d => d === "-" ? "⁻" : SUP[d]);
+const sub = s => String(s).replace(/\d/g, d => SUB[d]);
+const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+const gcdB = (a, b) => { a = a < 0n ? -a : a; while (b) [a, b] = [b, a % b]; return a; };
+function factB(n) { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; }
+function binomB(n, k) {
+  if (k < 0 || k > n) return 0n;
+  k = Math.min(k, n - k); let r = 1n;
+  for (let i = 1; i <= k; i++) r = r * BigInt(n - k + i) / BigInt(i);
+  return r;
+}
+/* Katta sonni qisqa ko'rinishda: 12 345 yoki 1,23·10¹⁸ */
+function big(x, lim = 15) {
+  const s = (typeof x === "bigint" ? (x < 0n ? -x : x) : Math.abs(Math.round(x))).toString();
+  if (s.length <= lim) return fmt(x);
+  return (x < 0 ? "−" : "") + s[0] + "," + s.slice(1, 3) + "·10" + sup(s.length - 1);
+}
+function niceTicks(max, n = 5) {
+  if (!(max > 0)) return { top: 1, step: .2 };
+  const raw = max / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+  return { top: Math.ceil(max / step - 1e-9) * step, step };
+}
+/* Tooltip: wrap — position:relative konteyner */
+function tipper(wrap, tip) {
+  return {
+    show(e, text) {
+      const r = wrap.getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + wrap.scrollLeft) + "px";
+      tip.style.top = (e.clientY - r.top) + "px";
+      tip.textContent = text; tip.style.opacity = 1;
+    },
+    hide() { tip.style.opacity = 0; }
+  };
+}
+/* Ustunli diagramma. o: {labels, values, sel, W, H, yfmt, xlabel, cls(i), extra(x,y,geom)} */
+function barChart(svg, o) {
+  const W = o.W || 760, H = o.H || 280, L = o.L || 54, R = 12, T = 14, B = o.xlabel ? 38 : 26;
+  const cw = W - L - R, ch = H - T - B, k = o.values.length, bw = cw / Math.max(1, k);
+  const vmax = Math.max(o.ymin || 0, ...o.values.map(Number).filter(isFinite));
+  const { top, step } = niceTicks(vmax || 1);
+  const y = v => T + ch - v / top * ch, yfmt = o.yfmt || (v => fmt(+v.toPrecision(6)));
+  let g = "";
+  for (let v = 0; v <= top + 1e-9; v += step)
+    g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${yfmt(v)}</text>`;
+  const every = Math.ceil(k / (o.maxLabels || 24));
+  o.values.forEach((v, i) => {
+    const pad = Math.min(4, bw * .15), h = Math.max(0, y(0) - y(v));
+    g += `<rect class="bar ${i === o.sel ? "sel" : ""} ${o.cls ? o.cls(i) : ""}" data-i="${i}" x="${L + i * bw + pad}" y="${y(0) - h}" width="${Math.max(1, bw - 2 * pad)}" height="${h}" rx="2"/>`;
+    if (i % every === 0 || i === o.sel)
+      g += `<text x="${L + (i + .5) * bw}" y="${H - B + 15}" text-anchor="middle" ${i === o.sel ? 'style="fill:var(--hl);font-weight:600"' : ""}>${esc(o.labels[i])}</text>`;
+  });
+  g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
+  if (o.xlabel) g += `<text x="${L + cw / 2}" y="${H - 3}" text-anchor="middle">${esc(o.xlabel)}</text>`;
+  if (o.extra) g += o.extra({ L, T, cw, ch, bw, y, x: i => L + (i + .5) * bw, top });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+}
+
+/* ===== Graf chizish va muharrir =====
+   G = { pos: [[x,y],...], labels: [...], edges: [{u,v,w}], directed: bool }
+   o = { nodeCls(i), edgeCls(j), tag(i), weights: bool, W, H } */
+const NR = 17;
+function drawGraph(svg, G, o = {}) {
+  const W = o.W || 760, H = o.H || 400;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let g = `<defs>${["muted", "accent", "hl"].map(c => `<marker id="ar-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--${c})"/></marker>`).join("")}</defs>`;
+  if (!G.pos.length && o.empty) g += `<text class="bgtxt" x="${W / 2}" y="${H / 2}" text-anchor="middle">${esc(o.empty)}</text>`;
+  const groups = {};
+  G.edges.forEach((e, j) => { const key = Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v); (groups[key] = groups[key] || []).push(j); });
+  let labels = "";
+  G.edges.forEach((e, j) => {
+    const cls = o.edgeCls ? o.edgeCls(j) : "";
+    const col = /\bhl\b/.test(cls) ? "hl" : /\bon\b/.test(cls) ? "accent" : "muted";
+    const [x1, y1] = G.pos[e.u], [x2, y2] = G.pos[e.v];
+    let d, lx, ly;
+    if (e.u === e.v) {
+      d = `M${x1 - 8},${y1 - NR + 3} C${x1 - 30},${y1 - 62} ${x1 + 30},${y1 - 62} ${x1 + 8},${y1 - NR + 3}`;
+      lx = x1; ly = y1 - 52;
+    } else {
+      const grp = groups[Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v)], m = grp.length, idx = grp.indexOf(j);
+      let off = m > 1 ? (idx - (m - 1) / 2) * 30 : 0;
+      if (e.u > e.v) off = -off; // normal yo'nalishini bir xil qilish
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      const cx = (x1 + x2) / 2 + nx * off * 2, cy = (y1 + y2) / 2 + ny * off * 2;
+      // uchlarni tugun chegarasigacha qisqartirish
+      const a1 = Math.atan2(cy - y1, cx - x1), a2 = Math.atan2(cy - y2, cx - x2);
+      const s = G.directed ? NR + 2 : NR;
+      const sx = x1 + Math.cos(a1) * NR, sy = y1 + Math.sin(a1) * NR, ex = x2 + Math.cos(a2) * s, ey = y2 + Math.sin(a2) * s;
+      d = `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+      lx = (x1 + x2) / 2 + nx * off; ly = (y1 + y2) / 2 + ny * off;
+    }
+    g += `<path class="ed ${cls}" d="${d}" ${G.directed ? `marker-end="url(#ar-${col})"` : ""}/><path class="ehit" data-e="${j}" d="${d}"/>`;
+    if (o.weights && e.w !== undefined) {
+      const t = String(e.w), wdt = 8 + t.length * 7;
+      labels += `<g class="wl ${col === "hl" ? "hl" : ""}" data-e="${j}"><rect x="${lx - wdt / 2}" y="${ly - 9}" width="${wdt}" height="18" rx="4"/><text x="${lx}" y="${ly}">${esc(t)}</text></g>`;
+    }
+  });
+  g += labels;
+  G.pos.forEach(([x, y], i) => {
+    const tag = o.tag ? o.tag(i) : "";
+    let tx = x, ty = y - NR - 9;
+    if (tag !== "" && tag !== undefined) {
+      // yorliqni qirralar eng kam bo'lgan yo'nalishga qo'yish (avval tepaga)
+      const angs = [];
+      G.edges.forEach(e => {
+        if (e.u === e.v) { if (e.u === i) angs.push(-Math.PI / 2); return; }
+        const k = e.u === i ? e.v : e.v === i ? e.u : -1;
+        if (k >= 0) angs.push(Math.atan2(G.pos[k][1] - y, G.pos[k][0] - x));
+      });
+      const cands = [-90, -45, -135, 0, 180, 45, 135, 90].map(a => a * Math.PI / 180);
+      const gap = c => angs.reduce((m, a) => { let d = Math.abs(a - c) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return Math.min(m, d); }, Math.PI);
+      // birinchi yetarlicha bo'sh (≥ 40°) yo'nalish, bo'lmasa eng bo'shi
+      let best = cands.find(c => gap(c) >= 0.7);
+      if (best === undefined) best = cands.reduce((b, c) => gap(c) > gap(b) ? c : b);
+      const r = NR + 10;
+      tx = x + Math.cos(best) * (r + (Math.abs(Math.cos(best)) > 0.3 ? 4 : 0));
+      ty = y + Math.sin(best) * r + (Math.sin(best) > 0.3 ? 2 : 0);
+    }
+    g += `<g class="nd ${o.nodeCls ? o.nodeCls(i) : ""}" data-n="${i}"><circle cx="${x}" cy="${y}" r="${NR}"/><text x="${x}" y="${y}">${esc(G.labels[i])}</text>${tag !== "" && tag !== undefined ? `<text class="tag" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${esc(tag)}</text>` : ""}</g>`;
+  });
+  svg.innerHTML = g;
+}
+/* Muharrir: bo'sh joyni bosish — tugun qo'shish, ikki tugunni ketma-ket bosish — qirra,
+   tugunni sudrash — joyini o'zgartirish, "O'chirish" rejimida bosish — o'chirish.
+   opts: { G, redraw(), changed(), mode(): "edit"|"del", weight(): number|undefined, maxN, allowLoops, multi } */
+function graphEditor(svg, opts) {
+  let drag = null, sel = -1, moved = false;
+  const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+  const vb = () => svg.viewBox.baseVal;
+  const clamp = ([x, y]) => [Math.max(NR + 2, Math.min(vb().width - NR - 2, x)), Math.max(NR + 2, Math.min(vb().height - NR - 2, y))];
+  const api = { get sel() { return sel; }, clear() { sel = -1; } };
+  svg.addEventListener("pointerdown", e => {
+    const G = opts.G();
+    const nEl = e.target.closest("[data-n]"), eEl = e.target.closest("[data-e]");
+    moved = false;
+    if (nEl) { drag = +nEl.dataset.n; svg.setPointerCapture(e.pointerId); return; }
+    drag = null;
+    if (opts.mode() === "del") {
+      if (eEl) { G.edges.splice(+eEl.dataset.e, 1); sel = -1; opts.changed(); }
+      return;
+    }
+    if (eEl) { if (opts.edgeClick) opts.edgeClick(+eEl.dataset.e); return; }
+    if (opts.noAdd) { sel = -1; opts.redraw(); return; }
+    if (G.pos.length >= (opts.maxN || 26)) return;
+    G.pos.push(clamp(pt(e)));
+    G.labels.push(opts.label ? opts.label(G.pos.length - 1) : String(G.pos.length));
+    sel = -1; opts.changed();
+  });
+  svg.addEventListener("pointermove", e => {
+    if (drag === null) return;
+    const G = opts.G(), p = clamp(pt(e)), o = G.pos[drag];
+    if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 3 || moved) { moved = true; G.pos[drag] = p; opts.redraw(); }
+  });
+  svg.addEventListener("pointerup", () => {
+    if (drag === null) return;
+    const G = opts.G(), i = drag; drag = null;
+    if (moved) return;
+    if (opts.mode() === "del") {
+      G.edges = G.edges.filter(e => e.u !== i && e.v !== i).map(e => ({ ...e, u: e.u > i ? e.u - 1 : e.u, v: e.v > i ? e.v - 1 : e.v }));
+      G.pos.splice(i, 1); G.labels.splice(i, 1);
+      if (opts.relabel) G.labels = G.pos.map((_, k) => opts.label(k));
+      sel = -1; opts.changed(); return;
+    }
+    if (opts.nodeClick && opts.nodeClick(i)) return;
+    if (sel === -1) { sel = i; opts.redraw(); return; }
+    if (sel === i && !opts.allowLoops) { sel = -1; opts.redraw(); return; }
+    const u = sel, v = i;
+    const ex = G.edges.findIndex(e => (e.u === u && e.v === v) || (!G.directed && e.u === v && e.v === u));
+    if (ex >= 0 && !opts.multi) G.edges.splice(ex, 1);
+    else G.edges.push({ u, v, w: opts.weight ? opts.weight() : undefined });
+    sel = -1; opts.changed();
+  });
+  return api;
+}
+/* Doira bo'ylab joylashtirish */
+function circlePos(n, W = 760, H = 400, r) {
+  r = r || Math.min(W, H) / 2 - 40;
+  return Array.from({ length: n }, (_, i) => [W / 2 + r * Math.cos(-Math.PI / 2 + 2 * Math.PI * i / n), H / 2 + r * Math.sin(-Math.PI / 2 + 2 * Math.PI * i / n)].map(v => Math.round(v)));
+}
+const LET = i => i < 26 ? String.fromCharCode(65 + i) : "N" + i;
+function adjList(G) {
+  const A = G.pos.map(() => []);
+  G.edges.forEach((e, j) => { A[e.u].push({ v: e.v, w: e.w, j }); if (!G.directed && e.u !== e.v) A[e.v].push({ v: e.u, w: e.w, j }); });
+  return A;
+}
+/* Qadamli animatsiya boshqaruvchisi */
+function player(o) {
+  // o: {count(), step(i), speed(): ms, onState(playing)}
+  let i = 0, t = null;
+  const api = {
+    get i() { return i; },
+    set(k) { i = Math.max(0, Math.min(o.count(), k)); o.step(i); },
+    next() { if (i < o.count()) api.set(i + 1); else api.stop(); },
+    prev() { api.stop(); api.set(i - 1); },
+    play() { if (t) return api.stop(); if (i >= o.count()) api.set(0); t = setInterval(api.next, o.speed()); o.onState && o.onState(true); },
+    stop() { clearInterval(t); t = null; o.onState && o.onState(false); },
+    reset() { api.stop(); api.set(0); },
+    get playing() { return !!t; }
+  };
+  return api;
+}
+
+{
+const W = 760, H = 400;
+const E = a => a.map(([u, v]) => ({ u, v }));
+const wheel = n => { const p = [[380, 200], ...circlePos(n, W, H, 160)], e = []; for (let i = 1; i <= n; i++) e.push({ u: 0, v: i }, { u: i, v: i % n + 1 }); return { pos: p, edges: e }; };
+const PRESETS = {
+  "Uycha (konvert)": { pos: [[380, 50], [250, 160], [510, 160], [250, 350], [510, 350]], edges: E([[0, 1], [0, 2], [1, 2], [1, 3], [2, 4], [3, 4], [1, 4], [2, 3]]) },
+  "Kyonigsberg": { pos: [[300, 200], [380, 60], [380, 340], [600, 200]], labels: ["A", "B", "C", "D"], edges: E([[0, 1], [0, 1], [0, 2], [0, 2], [0, 3], [1, 3], [2, 3]]) },
+  "K₅": { pos: circlePos(5, W, H), edges: E([[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]]) },
+  "G'ildirak W₆": wheel(6),
+  "Kub Q₃": { pos: [[200, 330], [430, 330], [200, 110], [430, 110], [330, 280], [560, 280], [330, 60], [560, 60]], edges: E([[0, 1], [0, 2], [1, 3], [2, 3], [4, 5], [4, 6], [5, 7], [6, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) },
+  "Petersen": (() => { const p = [...circlePos(5, W, H, 170), ...circlePos(5, W, H, 75)], e = []; for (let i = 0; i < 5; i++) e.push({ u: i, v: (i + 1) % 5 }, { u: i, v: i + 5 }, { u: 5 + i, v: 5 + (i + 2) % 5 }); return { pos: p, edges: e }; })(),
+  "K₂,₃": { pos: [[260, 120], [500, 120], [180, 300], [380, 300], [580, 300]], edges: E([[0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4]]) }
+};
+const state = { G: null, mode: "edit", task: "euler", preset: "Uycha (konvert)", start: 0, res: null };
+
+function load(name) {
+  const P = PRESETS[name]; state.preset = name;
+  state.G = { pos: P.pos.map(p => p.slice()), labels: P.labels || P.pos.map((_, i) => LET(i)), edges: P.edges.map(e => ({ ...e })), directed: false };
+  state.start = 0; ed.clear(); compute();
+}
+$("presets").innerHTML = Object.keys(PRESETS).map(k => `<button data-p="${k}">${k}</button>`).join("");
+$("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (b) load(b.dataset.p); });
+$("taskSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.task = b.dataset.t; document.querySelectorAll("#taskSeg button").forEach(x => x.classList.toggle("on", x === b)); compute(); });
+$("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.m; document.querySelectorAll("#modeSeg button").forEach(x => x.classList.toggle("on", x === b)); ed.clear(); pl.set(pl.i); });
+$("clearBtn").addEventListener("click", () => { state.G = { pos: [], labels: [], edges: [], directed: false }; state.preset = null; compute(); });
+$("start").addEventListener("change", e => { state.start = +e.target.value; compute(); });
+
+const ed = graphEditor($("graph"), { G: () => state.G, redraw: () => pl.set(pl.i), changed: () => { state.preset = null; compute(); }, mode: () => state.mode, label: i => LET(i), relabel: true, maxN: 16, multi: true });
+
+const degs = G => { const d = G.pos.map(() => 0); G.edges.forEach(e => { d[e.u]++; d[e.v]++; }); return d; };
+function connectedNonIso(G, alive) {
+  const n = G.pos.length, A = G.pos.map(() => []);
+  G.edges.forEach((e, j) => { if (alive && !alive[j]) return; A[e.u].push(e.v); A[e.v].push(e.u); });
+  const has = A.map(a => a.length > 0), s = has.indexOf(true); if (s < 0) return true;
+  const seen = new Array(n).fill(false), st = [s]; seen[s] = true;
+  while (st.length) { const u = st.pop(); A[u].forEach(v => { if (!seen[v]) { seen[v] = true; st.push(v); } }); }
+  return has.every((h, i) => !h || seen[i]);
+}
+/* Fleri: har qadamda ko'prik bo'lmagan qirrani tanlaymiz (iloji bo'lsa) */
+function fleury(G, start) {
+  const alive = G.edges.map(() => true), path = [start], used = [], notes = [];
+  let u = start;
+  const reach = (from, alive2) => { const A = G.pos.map(() => []); G.edges.forEach((e, j) => { if (alive2[j]) { A[e.u].push(e.v); A[e.v].push(e.u); } }); const seen = new Set([from]), st = [from]; while (st.length) { const x = st.pop(); A[x].forEach(y => { if (!seen.has(y)) { seen.add(y); st.push(y); } }); } return seen.size; };
+  for (let step = 0; step < G.edges.length; step++) {
+    const cand = G.edges.map((e, j) => j).filter(j => alive[j] && (G.edges[j].u === u || G.edges[j].v === u));
+    if (!cand.length) break;
+    let pick = cand[0], bridge = true;
+    if (cand.length > 1) {
+      for (const j of cand) {
+        const before = reach(u, alive); alive[j] = false; const v = G.edges[j].u === u ? G.edges[j].v : G.edges[j].u; const after = reach(v, alive); alive[j] = true;
+        if (after >= before) { pick = j; bridge = false; break; }
+      }
+    } else bridge = false;
+    alive[pick] = false; used.push(pick);
+    const v = G.edges[pick].u === u ? G.edges[pick].v : G.edges[pick].u;
+    notes.push(cand.length > 1 ? `${cand.length} ta variantdan ko'prik bo'lmagani tanlandi` : "yagona qirra");
+    path.push(v); u = v;
+  }
+  return { path, used, notes, complete: used.length === G.edges.length };
+}
+function hamilton(G, start) {
+  const n = G.pos.length, A = G.pos.map(() => new Set()); G.edges.forEach(e => { if (e.u !== e.v) { A[e.u].add(e.v); A[e.v].add(e.u); } });
+  let steps = 0, best = [start], cycle = null, count = 0;
+  const vis = new Array(n).fill(false), path = [start]; vis[start] = true;
+  const LIM = 300000;
+  (function rec(u) {
+    if (steps > LIM || cycle) return;
+    steps++;
+    if (path.length > best.length) best = path.slice();
+    if (path.length === n) { if (A[u].has(start)) cycle = [...path, start]; return; }
+    for (const v of A[u]) if (!vis[v]) { vis[v] = true; path.push(v); rec(v); path.pop(); vis[v] = false; if (cycle) return; }
+  })(start);
+  return { cycle, best, steps, aborted: steps > LIM };
+}
+
+function compute() {
+  const G = state.G, n = G.pos.length, d = degs(G), odd = d.map((x, i) => x % 2 ? i : -1).filter(i => i >= 0);
+  state.start = Math.min(state.start, Math.max(0, n - 1));
+  const conn = connectedNonIso(G);
+  let eu = "yo'q";
+  if (G.edges.length && conn && odd.length === 0) eu = "sikl ✓"; else if (G.edges.length && conn && odd.length === 2) eu = "yo'l ✓";
+  // Eyler yo'li uchun boshlanish toq tugundan bo'lishi shart
+  let startE = state.start;
+  if (odd.length === 2 && !odd.includes(startE)) startE = odd[0];
+  const fl = n ? fleury(G, startE) : { path: [], used: [], notes: [], complete: false };
+  const hm = n >= 3 ? hamilton(G, state.start) : { cycle: null, best: [], steps: 0 };
+  state.res = { fl, hm, eu, odd, d, conn, startE };
+  $("kEu").textContent = eu; $("kHam").textContent = hm.cycle ? "sikl ✓" : hm.best.length === n && n ? "yo'l ✓" : hm.aborted ? "noma'lum" : "yo'q";
+  $("kOdd").textContent = `${odd.length} ta`; $("kSteps").textContent = fmt(hm.steps);
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === state.preset));
+  $("start").innerHTML = G.labels.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join(""); $("start").value = state.start;
+
+  // Verdikt
+  const V = state.task === "euler"
+    ? (eu === "sikl ✓" ? `Barcha ${G.edges.length} ta qirra bitta yopiq yo'lda: <span class="ck">Eyler sikli</span>. Fleri algoritmi uni ${G.labels[startE]} dan quradi.`
+      : eu === "yo'l ✓" ? `Toq tugunlar: ${odd.map(i => G.labels[i]).join(" va ")}. <span class="ck">Eyler yo'li</span> ulardan birida boshlanib, ikkinchisida tugaydi (boshlanish avtomatik ${G.labels[startE]} qilindi).`
+      : `<span class="no">Eyler yo'li yo'q</span>: ${!conn ? "qirralar bog'lamli emas" : `toq darajali tugunlar ${odd.length} ta (${odd.map(i => G.labels[i]).join(", ")})`}. Algoritm iloji boricha uzoq yo'l quradi va to'xtaydi.`)
+    : (hm.cycle ? `<span class="ck">Gamilton sikli topildi</span>: ${hm.cycle.map(i => G.labels[i]).join(" → ")}. Backtracking ${fmt(hm.steps)} ta holatni ko'rib chiqdi.`
+      : hm.best.length === n && n ? `<span class="no">Gamilton sikli yo'q</span>, lekin Gamilton yo'li bor: ${hm.best.map(i => G.labels[i]).join(" → ")}. ${fmt(hm.steps)} ta holat to'liq tekshirildi.`
+      : `<span class="no">Gamilton sikli ham, yo'li ham ${G.labels[state.start] || ""} dan boshlab topilmadi</span> — ${fmt(hm.steps)} ta holat tekshirildi. Eng uzun zanjir: ${hm.best.length} ta tugun.`);
+  $("verdict").innerHTML = V;
+
+  // Kod
+  $("algoTitle").textContent = state.task === "euler" ? "Fleri algoritmi" : "Gamilton sikli: backtracking";
+  $("code").innerHTML = state.task === "euler"
+    ? `<span class="k">def</span> fleury(G, u):
+    path = [u]
+    <span class="k">while</span> G.edges(u):
+        <span class="k">for</span> v <span class="k">in</span> G.neighbors(u):
+            <span class="c"># ko'prikni faqat boshqa iloj qolmaganda kesamiz</span>
+            <span class="k">if not</span> is_bridge(G, u, v) <span class="k">or</span> G.deg(u) == 1:
+                <span class="k">break</span>
+        G.remove_edge(u, v); path.append(v); u = v
+    <span class="k">return</span> path`
+    : `<span class="k">def</span> ham(path, vis):
+    u = path[-1]
+    <span class="k">if</span> len(path) == n:
+        <span class="k">return</span> start <span class="k">in</span> adj[u]     <span class="c"># sikl yopiladimi?</span>
+    <span class="k">for</span> v <span class="k">in</span> adj[u]:
+        <span class="k">if not</span> vis[v]:
+            vis[v] = True; path.append(v)
+            <span class="k">if</span> ham(path, vis): <span class="k">return True</span>
+            path.pop(); vis[v] = False   <span class="c"># backtrack</span>
+    <span class="k">return False</span>`;
+  $("algoNote").innerHTML = state.task === "euler"
+    ? `Eyler masalasi <b>polinomial</b>: Fleri O(|E|²), Hierholzer O(|E|). Logistika: pochta va qor tozalash mashinalari barcha ko'chalarni bir martadan aylanishi (Xitoy pochtachisi masalasi).`
+    : `Gamilton masalasi <b>NP-to'liq</b>: eng yomon holatda n! gacha holat. Bu grafda ${fmt(hm.steps)} ta holat ko'rildi. Kommivoyajer (TSP) masalasi — vaznli grafdagi eng arzon Gamilton sikli.`;
+
+  // Shartlar
+  const nonAdj = []; const Aset = G.pos.map(() => new Set()); G.edges.forEach(e => { Aset[e.u].add(e.v); Aset[e.v].add(e.u); });
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (!Aset[i].has(j)) nonAdj.push([i, j]);
+  const dirac = n >= 3 && d.every(x => x >= n / 2), ore = n >= 3 && nonAdj.every(([i, j]) => d[i] + d[j] >= n);
+  const fail = nonAdj.find(([i, j]) => d[i] + d[j] < n);
+  $("stats").innerHTML = `
+    <dt>Bog'lamlilik</dt><dd>${conn ? "bog'lamli" : "bog'lamli emas"}</dd>
+    <dt>Darajalar</dt><dd>${G.labels.map((l, i) => `${l}:${d[i]}`).join(" ")}</dd>
+    <dt>Eyler mezoni</dt><dd>${odd.length === 0 ? "barcha darajalar juft" : `${odd.length} ta toq daraja`}</dd>
+    <dt>Dirak (deg ≥ ${n / 2})</dt><dd>${dirac ? '<span class="ck">bajariladi</span>' : `bajarilmaydi (min deg = ${n ? Math.min(...d) : 0})`}</dd>
+    <dt>Ore (deg u + deg v ≥ ${n})</dt><dd>${ore ? '<span class="ck">bajariladi</span>' : fail ? `bajarilmaydi: ${G.labels[fail[0]]}, ${G.labels[fail[1]]} → ${d[fail[0]] + d[fail[1]]}` : "—"}</dd>
+    <dt>Backtracking</dt><dd>${fmt(hm.steps)} holat${hm.aborted ? " (chegara)" : ""}</dd>
+    <dt>Ikki bo'lakli muvozanat</dt><dd>${state.preset === "K₂,₃" ? "2 ≠ 3 — Gamilton sikli bo'lishi mumkin emas" : "—"}</dd>`;
+
+  // To'ldiruvchi
+  const ce = nonAdj.map(([u, v]) => ({ u, v }));
+  drawGraph($("comp"), { pos: G.pos, labels: G.labels, edges: ce, directed: false }, { W, H, nodeCls: () => "soft" });
+  const uniq = new Set(G.edges.filter(e => e.u !== e.v).map(e => Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v))).size;
+  $("compTitle").textContent = `To'ldiruvchi graf Ḡ · ${ce.length} ta qirra`;
+  $("compNote").innerHTML = `Ḡ da G da yo'q bo'lgan barcha juftliklar tutashtiriladi: |E(G)| + |E(Ḡ)| = ${uniq} + ${ce.length} = ${uniq + ce.length} = n(n−1)/2 = ${n * (n - 1) / 2}. ` +
+    `Ikkalasini ustma-ust qo'ysak, to'liq graf K${sub(n)} hosil bo'ladi (graflar birlashmasi G ∪ Ḡ).`;
+  pl.stop(); pl.set(state.task === "euler" ? fl.used.length : Math.max(0, (hm.cycle || hm.best).length - 1));
+}
+
+function frame(i) {
+  const G = state.G, r = state.res; if (!r) return;
+  let edgeOrder = {}, nodeOn = new Set(), cur = -1, last = -1, log = [];
+  if (state.task === "euler") {
+    r.fl.used.slice(0, i).forEach((j, t) => edgeOrder[j] = t + 1);
+    r.fl.path.slice(0, i + 1).forEach(v => nodeOn.add(v)); cur = r.fl.path[i]; last = r.fl.used[i - 1];
+    log = r.fl.used.map((j, t) => [t + 1, `${G.labels[r.fl.path[t]]} → ${G.labels[r.fl.path[t + 1]]}`, r.fl.notes[t]]);
+  } else {
+    const seq = r.hm.cycle || r.hm.best;
+    for (let t = 0; t < Math.min(i, seq.length - 1); t++) { const a = seq[t], b = seq[t + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (e.u === b && e.v === a)); if (j >= 0) { edgeOrder[j] = t + 1; if (t === i - 1) last = j; } }
+    seq.slice(0, i + 1).forEach(v => nodeOn.add(v)); cur = seq[Math.min(i, seq.length - 1)];
+    log = seq.slice(1).map((v, t) => [t + 1, `${G.labels[seq[t]]} → ${G.labels[v]}`, t === seq.length - 2 && r.hm.cycle ? "sikl yopildi" : `${t + 2}-tugunga kirildi`]);
+  }
+  const G2 = { ...G, edges: G.edges.map((e, j) => ({ ...e, w: edgeOrder[j] })) };
+  drawGraph($("graph"), G2, { W, H, weights: true, nodeCls: v => (v === cur ? "hl" : nodeOn.has(v) ? "on" : "") + (v === ed.sel ? " sel" : ""), edgeCls: j => j === last ? "hl" : edgeOrder[j] ? "on" : "", empty: "Bo'sh joyni bosib tugun qo'shing" });
+  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+  $("log").innerHTML = `<tr><th>#</th><th>O'tish</th><th>Izoh</th></tr>` + (log.length ? log.map((l, t) => `<tr class="${t === i - 1 ? "cur" : ""}"><td class="mono">${l[0]}</td><td class="mono">${l[1]}</td><td>${l[2]}</td></tr>`).join("") : `<tr><td colspan="3">Yo'l bo'sh</td></tr>`);
+  $("logTitle").textContent = `Qadamlar · ${i} / ${pl ? count() : 0}`;
+}
+const count = () => !state.res ? 0 : state.task === "euler" ? state.res.fl.used.length : Math.max(0, (state.res.hm.cycle || state.res.hm.best).length - 1);
+const pl = player({ count, step: frame, speed: () => 960 - +$("speed").value, onState: p => $("playBtn").textContent = p ? "⏸ Pauza" : "▶ Yurish" });
+$("playBtn").addEventListener("click", () => pl.play());
+$("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
+$("prevBtn").addEventListener("click", () => pl.prev());
+$("resetBtn").addEventListener("click", () => pl.reset());
+
+load("Uycha (konvert)");
+}
+</script>
+</body>
+</html>

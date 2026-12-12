@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>Anagramma Laboratoriyasi</title>
+<meta name="claude:search" content="Takroriy kombinatsiyalar laboratoriyasi: so'z kiritilsa uning barcha anagrammalari soni n!/(n1!·n2!·…) formula, generator va leksikografik tartib bilan topiladi. Yulduzcha va tayoqcha usuli bilan takroriy guruhlash vizual ko'rsatiladi, to'rtta formula solishtiriladi.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#0f6e6e, #5cc8c8); --accent-soft: light-dark(#d8eeee, #173a3a); --bar: light-dark(#9fcfcf, #2c6262); }
+.freq { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.freq span { font: 13px var(--f-mono); padding: 3px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.freq span b { font-weight: 600; }
+.tiles { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin: 6px 0; }
+.tiles span { width: 38px; height: 44px; border-radius: 6px; display: grid; place-items: center; font: 600 20px var(--f-mono); background: var(--panel); border: 1px solid var(--line); box-shadow: inset 0 -3px 0 var(--grid); }
+.tiles span.ch { background: var(--hl-soft); border-color: var(--hl); color: var(--hl); }
+.sb { font: 600 24px var(--f-mono); letter-spacing: 2px; text-align: center; padding: 12px; background: var(--bg); border-radius: 8px; overflow-wrap: anywhere; }
+.sb .s { color: var(--hl); } .sb .b { color: var(--accent); }
+.sbl { display: flex; gap: 0; justify-content: center; flex-wrap: wrap; font: 12px var(--f-mono); color: var(--muted); margin-top: 6px; }
+.sbl span { padding: 0 10px; border-right: 1px dashed var(--line); text-align: center; }
+.sbl span:last-child { border-right: 0; }
+.cmp td.n b { color: var(--hl); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Takroriy kombinatsiyalar · 4-mavzu · Algoritm: chastota xaritasi</div>
+  <h1>Anagramma laboratoriyasi: bir so'zning harflaridan nechta turli so'z yasash mumkin?</h1>
+  <p class="lede">Agar n ta harfning ba'zilari bir xil bo'lsa, ularni o'zaro almashtirish yangi so'z bermaydi. Shuning uchun n! ni har bir harf
+  takrorlanishlari faktoriallariga bo'lamiz: <b>P̄(n₁, …, n<sub>k</sub>) = n! / (n₁! · … · n<sub>k</sub>!)</b>. Javob formula, generator (backtracking) va leksikografik
+  tartib bilan tekshiriladi. Pastda takroriy guruhlash "yulduzcha va tayoqcha" usulida ko'rsatiladi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field">
+      <label for="word">So'z (16 harfgacha)</label>
+      <input type="text" id="word" class="mono" value="SUCCESS" maxlength="16" style="font-size:22px;text-transform:uppercase">
+      <div class="presets" id="presets" style="margin-top:8px"></div>
+      <div class="freq" id="freq"></div>
+      <div class="err" id="err"></div>
+    </div>
+    <h2 style="margin-top:6px">Leksikografik tartibda yurish</h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="mono" id="rankLbl" style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:10px"></div>
+    <div class="btns">
+      <button class="btn ghost" id="firstBtn">Birinchi</button>
+      <button class="btn ghost" id="prevBtn">← Oldingi</button>
+      <button class="btn" id="nextBtn">Keyingi →</button>
+      <button class="btn ghost" id="rndBtn">Tasodifiy</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kAna">—</div><div class="l">Turli anagrammalar soni</div></div>
+      <div class="card kpi"><div class="v" id="kFact">—</div><div class="l" id="kFactL">n! — harflar har xil bo'lsa</div></div>
+      <div class="card kpi"><div class="v" id="kDiv">—</div><div class="l">Bo'luvchi n₁!·n₂!·…</div></div>
+      <div class="card kpi"><div class="v" id="kPal">—</div><div class="l">Palindrom anagrammalar</div></div>
+    </div>
+    <div class="verify" id="verify"></div>
+    <div class="card" style="margin-top:18px">
+      <h2 id="chartTitle">Birinchi harf bo'yicha taqsimot</h2>
+      <div class="chart-wrap" id="cWrap">
+        <svg class="chart" id="chart" role="img" aria-label="Birinchi harf bo'yicha anagrammalar"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <p class="note" id="chartNote"></p>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Formula qadamlari</h2>
+    <div class="formula" id="formula"></div>
+    <table class="steps" id="steps"></table>
+    <p class="note" id="stepsNote"></p>
+  </div>
+  <div class="card">
+    <h2>Generator: chastota xaritasi bilan backtracking</h2>
+    <pre class="code"><span class="k">def</span> anagrams(counter, path, n):
+    <span class="k">if</span> len(path) == n:
+        <span class="k">yield</span> <span class="k">""</span>.join(path); <span class="k">return</span>
+    <span class="k">for</span> ch <span class="k">in</span> sorted(counter):     <span class="c"># faqat noyob harflar</span>
+        <span class="k">if</span> counter[ch] &gt; 0:
+            counter[ch] -= 1; path.append(ch)
+            <span class="k">yield from</span> anagrams(counter, path, n)
+            path.pop(); counter[ch] += 1  <span class="c"># backtrack</span></pre>
+    <p class="note" id="genNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Takroriy guruhlash: yulduzcha va tayoqcha</h2>
+    <p class="problem">Do'konda <b id="sbN">4</b> xil shirinlik bor. <b id="sbK">7</b> ta shirinlik olinadi, bir turdan istalgancha olish mumkin, tartib muhim emas.</p>
+    <div class="row" style="margin-bottom:12px">
+      <label class="mono" for="tN">n =</label><input type="number" id="tN" min="1" max="12" value="4">
+      <label class="mono" for="tK">k =</label><input type="number" id="tK" min="0" max="20" value="7">
+      <button class="btn ghost" id="sbRnd" style="width:auto">Boshqa tanlov</button>
+    </div>
+    <div class="sb" id="sb"></div>
+    <div class="sbl" id="sbl"></div>
+    <p class="note" id="sbNote"></p>
+  </div>
+  <div class="card">
+    <h2>To'rt formula: bir xil n va k uchun</h2>
+    <table class="steps cmp" id="cmp"></table>
+    <p class="note">Ikki savol javobni belgilaydi: <b>tartib muhimmi?</b> va <b>takrorlash mumkinmi?</b> Takroriy o'rinlashtirish
+    parollarda (n<sup>k</sup>), takroriy guruhlash resurslarni taqsimlashda (C(n+k−1, k)) uchraydi.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2 id="listTitle">Barcha anagrammalar</h2>
+  <div class="toolbar">
+    <input type="text" id="filter" placeholder="Filtr: masalan S bilan boshlanadigan — ^S, ichida CC — CC" aria-label="Filtr">
+    <span class="count" id="listCount"></span>
+  </div>
+  <div class="tbl-wrap"><table class="dist" id="list"></table></div>
+</section>
+
+<footer>Anagramma laboratoriyasi · takroriy o'rin almashtirish va guruhlash · 4-mavzu: Takroriy guruhlashlar</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const WORDS = ["SUCCESS", "MISSISSIPPI", "KOMBINATORIKA", "ALGORITM", "AAB", "TOSHKENT", "BANANA"];
+const LIMIT = 5000;
+const state = { word: "SUCCESS", cur: [], rank: 0n, sbSel: null };
+
+const counter = w => { const c = {}; for (const ch of w) c[ch] = (c[ch] || 0) + 1; return c; };
+function countAna(c) { const n = Object.values(c).reduce((a, b) => a + b, 0); return Object.values(c).reduce((r, k) => r / factB(k), factB(n)); }
+function generate(c, limit) {
+  const keys = Object.keys(c).sort(), n = Object.values(c).reduce((a, b) => a + b, 0), out = [], path = [];
+  let calls = 0;
+  (function rec() {
+    calls++;
+    if (out.length >= limit) return;
+    if (path.length === n) { out.push(path.join("")); return; }
+    for (const ch of keys) if (c[ch] > 0) { c[ch]--; path.push(ch); rec(); path.pop(); c[ch]++; }
+  })();
+  return { out, calls };
+}
+function nextPerm(a) { let i = a.length - 2; while (i >= 0 && a[i] >= a[i + 1]) i--; if (i < 0) return false; let j = a.length - 1; while (a[j] <= a[i]) j--; [a[i], a[j]] = [a[j], a[i]]; for (let l = i + 1, r = a.length - 1; l < r; l++, r--) [a[l], a[r]] = [a[r], a[l]]; return true; }
+function prevPerm(a) { let i = a.length - 2; while (i >= 0 && a[i] <= a[i + 1]) i--; if (i < 0) return false; let j = a.length - 1; while (a[j] >= a[i]) j--; [a[i], a[j]] = [a[j], a[i]]; for (let l = i + 1, r = a.length - 1; l < r; l++, r--) [a[l], a[r]] = [a[r], a[l]]; return true; }
+function rankOf(a) { // leksikografik tartib raqami (0 dan)
+  const c = counter(a.join("")); let r = 0n;
+  for (let i = 0; i < a.length; i++) {
+    for (const ch of Object.keys(c).sort()) { if (ch >= a[i]) break; if (c[ch] > 0) { c[ch]--; r += countAna(c); c[ch]++; } }
+    c[a[i]]--; if (!c[a[i]]) delete c[a[i]];
+  }
+  return r;
+}
+
+$("presets").innerHTML = WORDS.map(w => `<button data-w="${w}">${w}</button>`).join("");
+$("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { $("word").value = b.dataset.w; setWord(); } });
+$("word").addEventListener("input", setWord);
+function setWord() {
+  const w = $("word").value.toUpperCase().replace(/[^\p{L}]/gu, "");
+  if (!w.length) { $("err").textContent = "Kamida bitta harf kiriting"; return; }
+  $("err").textContent = "";
+  state.word = w.slice(0, 16); state.cur = [...state.word].sort(); state.rank = 0n;
+  render();
+}
+const step = f => { const a = state.cur.slice(); if (f(a)) { state.cur = a; state.rank = rankOf(a); renderWalk(); } };
+$("nextBtn").addEventListener("click", () => step(nextPerm));
+$("prevBtn").addEventListener("click", () => step(prevPerm));
+$("firstBtn").addEventListener("click", () => { state.cur = [...state.word].sort(); state.rank = 0n; renderWalk(); });
+$("rndBtn").addEventListener("click", () => { const a = [...state.word]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } state.cur = a; state.rank = rankOf(a); renderWalk(); });
+$("filter").addEventListener("input", renderList);
+
+function renderWalk() {
+  const orig = [...state.word];
+  $("tiles").innerHTML = state.cur.map((ch, i) => `<span class="${ch !== orig[i] ? "ch" : ""}">${esc(ch)}</span>`).join("");
+  $("rankLbl").textContent = `№ ${fmt(state.rank + 1n)} / ${fmt(countAna(counter(state.word)))}${state.cur.join("") === state.word ? " · asl so'z" : ""}`;
+  document.querySelectorAll("#list tr.sel").forEach(t => t.classList.remove("sel"));
+  const tr = document.querySelector(`#list tr[data-w="${state.cur.join("")}"]`); if (tr) tr.classList.add("sel");
+}
+
+const ct = tipper($("cWrap"), $("tip"));
+let chartRows = [];
+$("chart").addEventListener("mousemove", e => { const i = e.target.dataset && e.target.dataset.i; if (i === undefined) return ct.hide(); const r = chartRows[i]; ct.show(e, `${r.ch}… : ${fmt(r.v)} ta anagramma`); });
+$("chart").addEventListener("mouseleave", ct.hide);
+
+let gen = null;
+function render() {
+  const w = state.word, c = counter(w), n = w.length, total = countAna(c), keys = Object.keys(c).sort();
+  const div = Object.values(c).reduce((a, k) => a * factB(k), 1n);
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.w === w));
+  $("freq").innerHTML = keys.map(k => `<span><b>${esc(k)}</b> × ${c[k]}</span>`).join("");
+  $("kAna").textContent = big(total);
+  $("kFact").textContent = big(factB(n)); $("kFactL").textContent = `${n}! — harflar har xil bo'lsa`;
+  $("kDiv").textContent = big(div);
+  const odd = Object.values(c).filter(v => v % 2).length;
+  const pal = odd > 1 ? 0n : countAna(Object.fromEntries(keys.map(k => [k, Math.floor(c[k] / 2)])));
+  $("kPal").textContent = big(pal);
+
+  gen = generate({ ...c }, LIMIT);
+  const full = BigInt(gen.out.length) === total;
+  $("verify").innerHTML = `<span class="chip">Formula = ${big(total)}</span>` +
+    `<span class="chip ${full ? "ok" : ""}">Generator = ${fmt(gen.out.length)}${full ? " ✓" : "+ (cheklangan)"}</span>` +
+    `<span class="chip">Rekursiv chaqiruvlar: ${fmt(gen.calls)}</span>`;
+
+  // Birinchi harf
+  chartRows = keys.map(k => ({ ch: k, v: total * BigInt(c[k]) / BigInt(n) }));
+  barChart($("chart"), { labels: keys, values: chartRows.map(r => Number(r.v)), xlabel: "Birinchi harf", yfmt: v => big(Math.round(v), 9) });
+  $("chartTitle").textContent = `Birinchi harf bo'yicha taqsimot · ${w}`;
+  $("chartNote").innerHTML = `Birinchi o'ringa <b>${keys[0]}</b> qo'yilsa, qolgan ${n - 1} harfning anagrammalari qoladi. Umumiy qoida: <b>P̄ · n<sub>i</sub>/n</b>. ` +
+    `Ustunlar yig'indisi = ${big(total)} (qo'shish qoidasi). Generator va leksikografik tartib aynan shu rekursiyaga tayanadi.`;
+
+  // Formula
+  $("formula").innerHTML = `P̄<sub>${n}</sub>(${keys.map(k => c[k]).join(", ")}) = <span class="frac"><span>${n}!</span><span>${keys.map(k => `${c[k]}!`).join(" · ")}</span></span> = <span class="frac"><span>${big(factB(n))}</span><span>${big(div)}</span></span> = ${big(total)}`;
+  let rows = `<tr><th>Harf</th><th>Soni n<sub>i</sub></th><th style="text-align:right">n<sub>i</sub>!</th></tr>`;
+  keys.forEach(k => rows += `<tr><td class="mono">${esc(k)}</td><td class="mono">${c[k]}</td><td class="n">${fmt(factB(c[k]))}</td></tr>`);
+  rows += `<tr class="total"><td>Jami</td><td class="mono">${n}</td><td class="n">${big(div)}</td></tr>`;
+  $("steps").innerHTML = rows;
+  $("stepsNote").innerHTML = `Avval barcha harflarni har xil deb ${n}! ta tartib sanaymiz. Har bir haqiqiy so'z bu sanoqda ${big(div)} marta takrorlangan
+    (bir xil harflar o'zaro joy almashsa so'z o'zgarmaydi), shuning uchun bo'lamiz. ${pal > 0n ? `Palindromlar: chap yarmi ${Math.floor(n / 2)} harfning anagrammasi, ${big(pal)} ta.` : "Toq marta uchraydigan harflar ikkitadan ko'p, shuning uchun palindrom anagramma yo'q."}`;
+  $("genNote").innerHTML = `Oddiy o'rin almashtirishdagi "ishlatilgan" massivi o'rniga <b>harf → qolgan soni</b> xaritasi ishlatiladi. Shu sababli bir xil so'z ikki marta yaratilmaydi:
+    ${w} uchun generator ${fmt(gen.calls)} ta chaqiruv bilan ${full ? "barcha" : "birinchi " + fmt(LIMIT)} anagrammani yaratdi, oddiy usul esa ${big(factB(n))} ta ketma-ketlikni ko'rib chiqishi kerak edi.`;
+
+  renderList(); renderWalk(); renderSB();
+}
+
+function renderList() {
+  const f = $("filter").value.trim().toUpperCase();
+  let re = null; try { re = f ? new RegExp(f) : null; } catch (e) { re = null; }
+  let h = `<thead><tr><th class="l">#</th><th class="l">Anagramma</th><th class="c">Asl so'zdan farq (o'rin)</th><th class="c">Palindrommi</th></tr></thead><tbody>`, shown = 0;
+  const w = state.word;
+  gen.out.forEach((a, i) => {
+    if (re && !re.test(a)) return;
+    if (shown++ >= 2000) return;
+    const diff = [...a].filter((ch, j) => ch !== w[j]).length;
+    h += `<tr data-w="${esc(a)}" data-i="${i}"><td class="l">${i + 1}</td><td class="l">${esc(a)}</td><td class="c">${diff}</td><td class="c">${a === [...a].reverse().join("") ? "ha" : "—"}</td></tr>`;
+  });
+  $("list").innerHTML = h + "</tbody>";
+  const total = countAna(counter(w));
+  $("listTitle").textContent = `Barcha anagrammalar · ${big(total)} ta${BigInt(gen.out.length) < total ? ` (birinchi ${fmt(LIMIT)} tasi)` : ""}`;
+  $("listCount").textContent = `${fmt(shown)} ta mos qator${shown > 2000 ? " (2 000 tasi ko'rsatildi)" : ""}`;
+}
+$("list").addEventListener("click", e => { const tr = e.target.closest("tr[data-w]"); if (!tr) return; state.cur = [...tr.dataset.w]; state.rank = BigInt(tr.dataset.i); renderWalk(); });
+
+/* ---------- Yulduzcha va tayoqcha ---------- */
+function renderSB(newSel) {
+  const n = Math.max(1, Math.min(12, +$("tN").value || 1)), k = Math.max(0, Math.min(20, +$("tK").value || 0));
+  $("sbN").textContent = n; $("sbK").textContent = k;
+  if (newSel || !state.sbSel || state.sbSel.length !== n || state.sbSel.reduce((a, b) => a + b, 0) !== k) {
+    // tasodifiy tanlov: n+k−1 o'rindan n−1 tasiga tayoqcha
+    const pos = Array.from({ length: n + k - 1 }, (_, i) => i);
+    for (let i = pos.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pos[i], pos[j]] = [pos[j], pos[i]]; }
+    const bars = pos.slice(0, n - 1).sort((a, b) => a - b), sel = []; let prev = -1;
+    bars.forEach(b => { sel.push(b - prev - 1); prev = b; }); sel.push(n + k - 1 - prev - 1);
+    state.sbSel = sel;
+  }
+  const s = state.sbSel;
+  $("sb").innerHTML = s.map(x => `<span class="s">${"★".repeat(x)}</span>`).join(`<span class="b">|</span>`) || "—";
+  $("sbl").innerHTML = s.map((x, i) => `<span>${i + 1}-tur: ${x}</span>`).join("");
+  const Cb = binomB(n + k - 1, k);
+  $("sbNote").innerHTML = `${k} ta yulduzcha (shirinlik) va ${n - 1} ta tayoqcha (turlar chegarasi) jami ${n + k - 1} ta o'rinni egallaydi. Tayoqchalar o'rnini tanlash yetarli:
+    <b>C̄(${n}, ${k}) = C(${n + k - 1}, ${k}) = ${big(Cb)}</b>. Bu tenglamaning x₁ + … + x${sub(n)} = ${k} manfiymas butun yechimlari soni.`;
+  const A = k <= n ? factB(n) / factB(n - k) : 0n;
+  $("cmp").innerHTML = `<tr><th></th><th>Takrorsiz</th><th>Takroriy</th></tr>
+    <tr><td>Tartib muhim</td><td class="n">A(${n},${k}) = ${big(A)}</td><td class="n">${n}${sup(k)} = ${big(BigInt(n) ** BigInt(k))}</td></tr>
+    <tr><td>Tartib muhim emas</td><td class="n">C(${n},${k}) = ${big(binomB(n, k))}</td><td class="n"><b>C(${n + k - 1},${k}) = ${big(Cb)}</b></td></tr>`;
+}
+["tN", "tK"].forEach(id => $(id).addEventListener("input", () => renderSB(true)));
+$("sbRnd").addEventListener("click", () => renderSB(true));
+
+setWord();
+}
+</script>
+</body>
+</html>

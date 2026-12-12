@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+<title>To'plamlar Laboratoriyasi</title>
+<meta name="claude:search" content="Uch to'plam ustida amallar laboratoriyasi: ifoda yozilsa Venn diagrammasidagi sohalar bo'yaladi. Birlashma, kesishma, ayirma, simmetrik ayirma va to'ldiruvchi, inklyuziya-ekskluziya formulasi, De Morgan qonunlari va bit maskalar bilan tekshiriladi.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: light-dark(#f6f5f1, #12161b);
+  --panel: light-dark(#ffffff, #1a2027);
+  --ink: light-dark(#1d232b, #e6e9ed);
+  --muted: light-dark(#5f6b78, #95a1ae);
+  --line: light-dark(#e2dfd6, #2c343e);
+  --grid: light-dark(#ecebe5, #242b34);
+  --accent: light-dark(#2456a6, #7aa7ec);
+  --accent-soft: light-dark(#dfe8f6, #22324a);
+  --hl: light-dark(#c8572b, #f08a5d);
+  --hl-soft: light-dark(#f8e4da, #3d2a22);
+  --ok: light-dark(#2f7d4f, #6cc08f);
+  --ok-soft: light-dark(#dcefe3, #1f3529);
+  --bar: light-dark(#9db4d8, #3f5c86);
+  --shadow: 0 1px 2px rgba(20, 30, 40, .06), 0 4px 16px rgba(20, 30, 40, .05);
+  --f-display: "IBM Plex Serif", Georgia, serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
+}
+:root[data-theme="dark"] { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
+:root[data-theme="light"] { color-scheme: light; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; overflow-x: clip; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mono { font-family: var(--f-mono); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 26px; }
+.eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: clamp(26px, 4vw, 38px); margin: 6px 0 8px; line-height: 1.15; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 780px; margin: 0; }
+h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); min-width: 0; }
+.grid { display: grid; gap: 18px; }
+.top { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
+.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 860px) { .top, .two, .three { grid-template-columns: minmax(0, 1fr); } }
+section { margin-top: 18px; }
+
+/* Masala sharti */
+.problem { font-size: 15px; margin: 0 0 16px; padding: 12px 14px; background: var(--accent-soft); border-radius: 8px; }
+.problem b { color: var(--accent); }
+
+/* Boshqaruv */
+.field { margin-bottom: 18px; }
+.field > label, .field > .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+input[type=number], input[type=text], select, textarea {
+  font: 600 22px var(--f-mono); padding: 6px 8px; text-align: center; width: 90px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+input[type=text], textarea { font-size: 16px; width: 100%; text-align: left; }
+select { font-size: 15px; width: 100%; text-align: left; padding: 8px 10px; }
+textarea { font: 14px/1.5 var(--f-mono); resize: vertical; min-height: 80px; }
+input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.range-lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.err { color: var(--hl); font-size: 13px; min-height: 20px; margin-top: 4px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--ink); padding: 8px 6px; font: inherit; font-size: 14px; cursor: pointer; border-right: 1px solid var(--line); min-height: 38px; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--accent); color: var(--panel); font-weight: 600; }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.presets button {
+  border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 99px;
+  padding: 5px 12px; font: 13px var(--f-mono); cursor: pointer; min-height: 32px;
+}
+.presets button.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.btn {
+  width: 100%; border: 0; border-radius: 8px; padding: 11px 14px; font: 600 15px var(--f-body);
+  background: var(--ink); color: var(--panel); cursor: pointer; min-height: 42px;
+}
+.btn:hover { opacity: .9; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.acc { background: var(--accent); color: var(--panel); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btns .btn { width: auto; flex: 1; min-width: 96px; }
+
+/* KPI */
+.kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi { padding: 16px; }
+.kpi .v { font-family: var(--f-mono); font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.kpi .l { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.kpi.main { background: var(--hl-soft); border-color: transparent; }
+.kpi.main .v { color: var(--hl); }
+.verify { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.chip { font: 12px var(--f-mono); padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.chip.bad { background: var(--hl-soft); color: var(--hl); }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+
+/* Grafik */
+.chart-wrap { position: relative; overflow-x: auto; }
+svg.chart { width: 100%; min-width: 480px; height: auto; display: block; }
+svg.chart text { font-family: var(--f-mono); font-size: 11px; fill: var(--muted); }
+svg.chart .bar { fill: var(--bar); cursor: pointer; transition: fill .15s; }
+svg.chart .bar:hover { fill: var(--accent); }
+svg.chart .bar.sel { fill: var(--hl); }
+svg.chart .gl { stroke: var(--grid); }
+svg.chart .ax { stroke: var(--line); }
+svg.chart .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+svg.chart .ln2 { fill: none; stroke: var(--hl); stroke-width: 2; }
+svg.chart .dash { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .6; }
+svg.chart .area { fill: var(--accent); opacity: .08; }
+svg.chart .pt { fill: var(--hl); stroke: var(--panel); stroke-width: 2; }
+svg.chart .emp { fill: var(--ok); }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; background: var(--c); }
+.legend .line::before { height: 3px; width: 14px; vertical-align: 3px; }
+.legend .dashl::before { height: 0; border-top: 2px dashed var(--ink); border-radius: 0; vertical-align: 3px; background: none; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); padding: 6px 10px; border-radius: 6px;
+  font: 12px var(--f-mono); white-space: nowrap; transform: translate(-50%, -115%); opacity: 0; transition: opacity .1s; z-index: 5;
+}
+
+/* Formula */
+.formula {
+  font-family: var(--f-display); font-style: italic; font-size: 17px; text-align: center;
+  padding: 14px; background: var(--accent-soft); border-radius: 8px; margin-bottom: 14px; overflow-x: auto;
+}
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; }
+.frac span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 6px; }
+.steps { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.steps td, .steps th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.steps th { font-size: 12px; color: var(--muted); font-weight: 500; }
+.steps td.n { text-align: right; font-family: var(--f-mono); }
+.steps td.nw { white-space: nowrap; }
+.steps tr.total td { border-bottom: 0; font-weight: 700; }
+.steps tr.cur td { background: var(--hl-soft); }
+.note { font-size: 13px; color: var(--muted); margin: 12px 0 0; max-width: 75ch; }
+.note b { color: var(--ink); }
+pre.code {
+  margin: 0; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  font: 13px/1.6 var(--f-mono); overflow-x: auto; color: var(--ink);
+}
+pre.code .k { color: var(--accent); font-weight: 600; }
+pre.code .c { color: var(--muted); font-style: italic; }
+pre.code .hl { background: var(--hl-soft); color: var(--hl); border-radius: 3px; }
+
+/* Ro'yxat / jadval */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar input[type=text] { width: auto; flex: 1; min-width: 180px; font-size: 14px; padding: 8px 10px; }
+.toolbar .count { font: 13px var(--f-mono); color: var(--muted); }
+.tbl-wrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-radius: 8px; }
+table.dist { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.dist th, table.dist td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.dist th { color: var(--muted); font-weight: 500; font-size: 12px; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+table.dist td.l, table.dist th.l { text-align: left; }
+table.dist td.c, table.dist th.c { text-align: center; }
+table.dist td { font-family: var(--f-mono); }
+table.dist tr[data-i] { cursor: pointer; }
+table.dist tbody tr:hover td { background: var(--accent-soft); }
+table.dist tr.sel td { background: var(--hl-soft); font-weight: 600; }
+.mini { display: inline-block; height: 8px; background: var(--bar); border-radius: 2px; vertical-align: middle; }
+tr.sel .mini { background: var(--hl); }
+
+.stats dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 14px; }
+.stats dt { color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Matritsa */
+table.mat { border-collapse: collapse; font: 13px var(--f-mono); margin: 0 auto; font-variant-numeric: tabular-nums; }
+table.mat td, table.mat th { width: 34px; height: 30px; text-align: center; border: 1px solid var(--line); }
+table.mat th { color: var(--muted); font-weight: 500; background: var(--bg); }
+table.mat td.nz { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+table.mat td.sel { background: var(--hl); color: var(--panel); }
+table.mat td { cursor: pointer; }
+
+/* Navbat / stek */
+.tape { display: flex; gap: 6px; flex-wrap: wrap; min-height: 34px; align-items: center; }
+.tape span { font: 600 13px var(--f-mono); padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+.tape span.hl { background: var(--hl); color: var(--panel); }
+.tape .empty { background: transparent; color: var(--muted); font-weight: 400; padding: 4px 0; }
+.log { max-height: 260px; overflow: auto; font: 13px/1.6 var(--f-mono); margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; list-style: none; }
+.log li { padding: 1px 0; color: var(--muted); }
+.log li.cur { color: var(--hl); font-weight: 600; }
+
+/* Graf */
+svg.graph { width: 100%; height: auto; display: block; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+svg.graph .nd { cursor: pointer; }
+svg.graph .nd circle { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6; transition: fill .2s; }
+svg.graph .nd text { font: 600 13px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+svg.graph .nd .tag { font: 600 11px var(--f-mono); fill: var(--hl); }
+svg.graph .nd.soft circle { fill: var(--accent-soft); stroke: var(--accent); }
+svg.graph .nd.on circle { fill: var(--accent); stroke: var(--accent); }
+svg.graph .nd.on > text:not(.tag) { fill: var(--panel); }
+svg.graph .nd.hl circle { fill: var(--hl); stroke: var(--hl); }
+svg.graph .nd.hl > text:not(.tag) { fill: var(--panel); }
+svg.graph .nd.sel circle { stroke: var(--hl); stroke-width: 3.5; }
+svg.graph .ed { stroke: var(--muted); stroke-width: 2; fill: none; opacity: .75; }
+svg.graph .ed.on { stroke: var(--accent); stroke-width: 4; opacity: 1; }
+svg.graph .ed.hl { stroke: var(--hl); stroke-width: 4.5; opacity: 1; }
+svg.graph .ed.dim { opacity: .2; }
+svg.graph .ehit { stroke: transparent; stroke-width: 14; fill: none; cursor: pointer; }
+svg.graph .wl rect { fill: var(--panel); stroke: var(--line); }
+svg.graph .wl text { font: 600 11px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+svg.graph .wl.hl text { fill: var(--hl); }
+svg.graph .bgtxt { font: 12px var(--f-body); fill: var(--muted); }
+.gmodes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.gmodes .seg { flex: none; }
+.gmodes .seg button { padding: 6px 12px; }
+
+footer { margin-top: 36px; color: var(--muted); font-size: 12px; text-align: center; }
+footer a { color: var(--accent); }
+
+:root { --accent: light-dark(#4b3fa8, #a99cf0); --accent-soft: light-dark(#e6e3f7, #2a2650); --bar: light-dark(#b4acdf, #4a4280); }
+svg.venn { width: 100%; height: auto; display: block; }
+svg.venn .reg { fill: var(--hl); opacity: 0; transition: opacity .2s; cursor: pointer; }
+svg.venn .reg.on { opacity: .32; }
+svg.venn .reg:hover { opacity: .18; }
+svg.venn .reg.on:hover { opacity: .45; }
+svg.venn .ring { fill: none; stroke: var(--ink); stroke-width: 1.6; pointer-events: none; }
+svg.venn .uni { fill: none; stroke: var(--line); stroke-width: 1.5; }
+svg.venn .sl { font: 600 22px var(--f-display); font-style: italic; fill: var(--ink); pointer-events: none; }
+svg.venn .el { font: 12px var(--f-mono); fill: var(--ink); pointer-events: none; text-anchor: middle; }
+svg.venn .el.in { font-weight: 600; fill: var(--hl); }
+.ops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.ops button { min-width: 38px; min-height: 36px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; font: 600 16px var(--f-display); cursor: pointer; }
+.ops button:hover { border-color: var(--accent); }
+.bits { font: 13px/1.9 var(--f-mono); overflow-x: auto; white-space: nowrap; }
+.bits b { display: inline-block; width: 70px; font-weight: 600; color: var(--muted); }
+.bits i { font-style: normal; display: inline-block; width: 13px; text-align: center; }
+.bits i.one { color: var(--accent); font-weight: 600; }
+.bits .res i.one { color: var(--hl); }
+.ck { color: var(--ok); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">To'plamlar nazariyasi · 1-mavzu · IT tatbiqi: bit maskalar</div>
+  <h1>Uch to'plam ustida amallar: ifodani yozing, Venn diagrammasi o'zi bo'yaladi</h1>
+  <p class="lede">U universal to'plam va uning A, B, C qism to'plamlari berilgan. Istalgan ifoda (∪, ∩, \, Δ, ᶜ) uchun natija
+  uch xil usulda topiladi va solishtiriladi: Venn diagrammasidagi 8 ta soha, elementlarni bevosita tekshirish va bit maskalar ustidagi amallar.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field">
+      <span class="lbl">Tayyor misollar</span>
+      <div class="presets" id="presets">
+        <button data-p="0" class="on">Sonlar 1..30</button>
+        <button data-p="1">Talabalar</button>
+        <button data-p="2">Harflar</button>
+      </div>
+    </div>
+    <div class="field"><label for="inU">U — universal to'plam</label><input type="text" id="inU" class="mono"></div>
+    <div class="field"><label for="inA">A</label><input type="text" id="inA" class="mono"></div>
+    <div class="field"><label for="inB">B</label><input type="text" id="inB" class="mono"></div>
+    <div class="field"><label for="inC">C</label><input type="text" id="inC" class="mono"></div>
+    <div class="err" id="setErr"></div>
+    <div class="hint">Elementlarni vergul bilan yozing. Oraliq: <span class="mono">1..30</span></div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Ifoda</h2>
+      <input type="text" id="expr" class="mono" value="(A ∪ B) \ C" aria-label="To'plam ifodasi" style="font-size:20px">
+      <div class="ops" id="ops">
+        <button data-t="∪" title="Birlashma (u, +, |)">∪</button><button data-t="∩" title="Kesishma (n, *, &amp;)">∩</button>
+        <button data-t="\" title="Ayirma (-)">\</button><button data-t="Δ" title="Simmetrik ayirma (^)">Δ</button>
+        <button data-t="ᶜ" title="To'ldiruvchi (')">Xᶜ</button><button data-t="(">(</button><button data-t=")">)</button>
+        <button data-t="A">A</button><button data-t="B">B</button><button data-t="C">C</button><button data-t="⌫" title="O'chirish">⌫</button>
+      </div>
+      <div class="presets" id="exprPresets" style="margin-top:10px"></div>
+      <div class="err" id="exprErr"></div>
+    </div>
+    <div class="grid kpis" style="margin-top:18px">
+      <div class="card kpi main"><div class="v" id="kRes">—</div><div class="l">Natija quvvati |X|</div></div>
+      <div class="card kpi"><div class="v" id="kUni">—</div><div class="l">|A ∪ B ∪ C|</div></div>
+      <div class="card kpi"><div class="v" id="kPow">—</div><div class="l">Qism to'plamlari soni 2<sup>|X|</sup></div></div>
+      <div class="card kpi"><div class="v" id="kReg">—</div><div class="l">Bo'yalgan sohalar (8 tadan)</div></div>
+    </div>
+  </div>
+</div>
+
+<section class="card">
+  <h2 id="vennTitle">Venn diagrammasi</h2>
+  <div class="chart-wrap" id="vWrap">
+    <svg class="venn" id="venn" viewBox="0 0 760 430" role="img" aria-label="Uch to'plamli Venn diagrammasi"></svg>
+    <div class="tip" id="vTip"></div>
+  </div>
+  <div class="legend"><span style="--c:var(--hl)">Ifodaga kiruvchi soha</span><span style="--c:var(--line)">Kirmaydigan soha</span></div>
+  <p class="note">Sohani bosing: pastdagi jadval faqat shu soha elementlarini ko'rsatadi. Qayta bossangiz filtr olib tashlanadi.</p>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Inklyuziya–ekskluziya formulasi</h2>
+    <div class="formula">|A ∪ B ∪ C| = |A| + |B| + |C| − |A∩B| − |A∩C| − |B∩C| + |A∩B∩C|</div>
+    <table class="steps" id="ieSteps"></table>
+    <p class="note" id="ieNote"></p>
+  </div>
+  <div class="card">
+    <h2>Ifodaning sohalar jadvali (rostlik jadvali)</h2>
+    <table class="steps" id="truth"></table>
+    <p class="note" id="dnf"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Bit maskalar · dasturdagi ko'rinishi</h2>
+    <div class="bits" id="bits"></div>
+    <pre class="code" style="margin-top:14px"><span class="c"># Har bir to'plam — U uzunligidagi bitlar qatori</span>
+A_or_B   = A | B        <span class="c"># birlashma  ∪</span>
+A_and_B  = A &amp; B        <span class="c"># kesishma   ∩</span>
+A_minus  = A &amp; ~B       <span class="c"># ayirma     \</span>
+A_xor_B  = A ^ B        <span class="c"># simmetrik  Δ</span>
+A_comp   = U &amp; ~A       <span class="c"># to'ldiruvchi ᶜ</span>
+size     = bin(X).count(<span class="k">"1"</span>)  <span class="c"># |X|</span></pre>
+    <p class="note">Bit amallari protsessorda bitta buyruq bilan bajariladi: 64 elementli to'plamlar ustidagi amal O(1) vaqt oladi.
+    Ma'lumotlar bazalari indekslari va ruxsatlar (read/write/execute) aynan shunday saqlanadi.</p>
+  </div>
+  <div class="card stats">
+    <h2>To'plamlar xarakteristikalari</h2>
+    <dl id="stats"></dl>
+    <p class="note" id="morgan"></p>
+  </div>
+</section>
+
+<section class="card">
+  <h2 id="listTitle">U ning barcha elementlari</h2>
+  <div class="toolbar"><span class="count" id="listCount"></span></div>
+  <div class="tbl-wrap"><table class="dist" id="list"></table></div>
+</section>
+
+<footer>To'plamlar laboratoriyasi · Venn diagrammasi va bit maskalar · 1-mavzu: To'plam va uning ustida amallar</footer>
+</div>
+
+<script>
+/* ===== Umumiy yordamchilar (barcha laboratoriyalar uchun) ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = x => (typeof x === "bigint" ? x : Number(x)).toLocaleString("ru-RU").replace(/[  ]/g, " ");
+const fmtPct = (p, d = 2) => (p * 100).toFixed(d) + "%";
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹", SUB = "₀₁₂₃₄₅₆₇₈₉";
+const sup = s => String(s).replace(/[\d-]/g, d => d === "-" ? "⁻" : SUP[d]);
+const sub = s => String(s).replace(/\d/g, d => SUB[d]);
+const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+const gcdB = (a, b) => { a = a < 0n ? -a : a; while (b) [a, b] = [b, a % b]; return a; };
+function factB(n) { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; }
+function binomB(n, k) {
+  if (k < 0 || k > n) return 0n;
+  k = Math.min(k, n - k); let r = 1n;
+  for (let i = 1; i <= k; i++) r = r * BigInt(n - k + i) / BigInt(i);
+  return r;
+}
+/* Katta sonni qisqa ko'rinishda: 12 345 yoki 1,23·10¹⁸ */
+function big(x, lim = 15) {
+  const s = (typeof x === "bigint" ? (x < 0n ? -x : x) : Math.abs(Math.round(x))).toString();
+  if (s.length <= lim) return fmt(x);
+  return (x < 0 ? "−" : "") + s[0] + "," + s.slice(1, 3) + "·10" + sup(s.length - 1);
+}
+function niceTicks(max, n = 5) {
+  if (!(max > 0)) return { top: 1, step: .2 };
+  const raw = max / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+  return { top: Math.ceil(max / step - 1e-9) * step, step };
+}
+/* Tooltip: wrap — position:relative konteyner */
+function tipper(wrap, tip) {
+  return {
+    show(e, text) {
+      const r = wrap.getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + wrap.scrollLeft) + "px";
+      tip.style.top = (e.clientY - r.top) + "px";
+      tip.textContent = text; tip.style.opacity = 1;
+    },
+    hide() { tip.style.opacity = 0; }
+  };
+}
+/* Ustunli diagramma. o: {labels, values, sel, W, H, yfmt, xlabel, cls(i), extra(x,y,geom)} */
+function barChart(svg, o) {
+  const W = o.W || 760, H = o.H || 280, L = o.L || 54, R = 12, T = 14, B = o.xlabel ? 38 : 26;
+  const cw = W - L - R, ch = H - T - B, k = o.values.length, bw = cw / Math.max(1, k);
+  const vmax = Math.max(o.ymin || 0, ...o.values.map(Number).filter(isFinite));
+  const { top, step } = niceTicks(vmax || 1);
+  const y = v => T + ch - v / top * ch, yfmt = o.yfmt || (v => fmt(+v.toPrecision(6)));
+  let g = "";
+  for (let v = 0; v <= top + 1e-9; v += step)
+    g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${yfmt(v)}</text>`;
+  const every = Math.ceil(k / (o.maxLabels || 24));
+  o.values.forEach((v, i) => {
+    const pad = Math.min(4, bw * .15), h = Math.max(0, y(0) - y(v));
+    g += `<rect class="bar ${i === o.sel ? "sel" : ""} ${o.cls ? o.cls(i) : ""}" data-i="${i}" x="${L + i * bw + pad}" y="${y(0) - h}" width="${Math.max(1, bw - 2 * pad)}" height="${h}" rx="2"/>`;
+    if (i % every === 0 || i === o.sel)
+      g += `<text x="${L + (i + .5) * bw}" y="${H - B + 15}" text-anchor="middle" ${i === o.sel ? 'style="fill:var(--hl);font-weight:600"' : ""}>${esc(o.labels[i])}</text>`;
+  });
+  g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
+  if (o.xlabel) g += `<text x="${L + cw / 2}" y="${H - 3}" text-anchor="middle">${esc(o.xlabel)}</text>`;
+  if (o.extra) g += o.extra({ L, T, cw, ch, bw, y, x: i => L + (i + .5) * bw, top });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+}
+
+/* ===== Graf chizish va muharrir =====
+   G = { pos: [[x,y],...], labels: [...], edges: [{u,v,w}], directed: bool }
+   o = { nodeCls(i), edgeCls(j), tag(i), weights: bool, W, H } */
+const NR = 17;
+function drawGraph(svg, G, o = {}) {
+  const W = o.W || 760, H = o.H || 400;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let g = `<defs>${["muted", "accent", "hl"].map(c => `<marker id="ar-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--${c})"/></marker>`).join("")}</defs>`;
+  if (!G.pos.length && o.empty) g += `<text class="bgtxt" x="${W / 2}" y="${H / 2}" text-anchor="middle">${esc(o.empty)}</text>`;
+  const groups = {};
+  G.edges.forEach((e, j) => { const key = Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v); (groups[key] = groups[key] || []).push(j); });
+  let labels = "";
+  G.edges.forEach((e, j) => {
+    const cls = o.edgeCls ? o.edgeCls(j) : "";
+    const col = /\bhl\b/.test(cls) ? "hl" : /\bon\b/.test(cls) ? "accent" : "muted";
+    const [x1, y1] = G.pos[e.u], [x2, y2] = G.pos[e.v];
+    let d, lx, ly;
+    if (e.u === e.v) {
+      d = `M${x1 - 8},${y1 - NR + 3} C${x1 - 30},${y1 - 62} ${x1 + 30},${y1 - 62} ${x1 + 8},${y1 - NR + 3}`;
+      lx = x1; ly = y1 - 52;
+    } else {
+      const grp = groups[Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v)], m = grp.length, idx = grp.indexOf(j);
+      let off = m > 1 ? (idx - (m - 1) / 2) * 30 : 0;
+      if (e.u > e.v) off = -off; // normal yo'nalishini bir xil qilish
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      const cx = (x1 + x2) / 2 + nx * off * 2, cy = (y1 + y2) / 2 + ny * off * 2;
+      // uchlarni tugun chegarasigacha qisqartirish
+      const a1 = Math.atan2(cy - y1, cx - x1), a2 = Math.atan2(cy - y2, cx - x2);
+      const s = G.directed ? NR + 2 : NR;
+      const sx = x1 + Math.cos(a1) * NR, sy = y1 + Math.sin(a1) * NR, ex = x2 + Math.cos(a2) * s, ey = y2 + Math.sin(a2) * s;
+      d = `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+      lx = (x1 + x2) / 2 + nx * off; ly = (y1 + y2) / 2 + ny * off;
+    }
+    g += `<path class="ed ${cls}" d="${d}" ${G.directed ? `marker-end="url(#ar-${col})"` : ""}/><path class="ehit" data-e="${j}" d="${d}"/>`;
+    if (o.weights && e.w !== undefined) {
+      const t = String(e.w), wdt = 8 + t.length * 7;
+      labels += `<g class="wl ${col === "hl" ? "hl" : ""}" data-e="${j}"><rect x="${lx - wdt / 2}" y="${ly - 9}" width="${wdt}" height="18" rx="4"/><text x="${lx}" y="${ly}">${esc(t)}</text></g>`;
+    }
+  });
+  g += labels;
+  G.pos.forEach(([x, y], i) => {
+    const tag = o.tag ? o.tag(i) : "";
+    let tx = x, ty = y - NR - 9;
+    if (tag !== "" && tag !== undefined) {
+      // yorliqni qirralar eng kam bo'lgan yo'nalishga qo'yish (avval tepaga)
+      const angs = [];
+      G.edges.forEach(e => {
+        if (e.u === e.v) { if (e.u === i) angs.push(-Math.PI / 2); return; }
+        const k = e.u === i ? e.v : e.v === i ? e.u : -1;
+        if (k >= 0) angs.push(Math.atan2(G.pos[k][1] - y, G.pos[k][0] - x));
+      });
+      const cands = [-90, -45, -135, 0, 180, 45, 135, 90].map(a => a * Math.PI / 180);
+      const gap = c => angs.reduce((m, a) => { let d = Math.abs(a - c) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return Math.min(m, d); }, Math.PI);
+      // birinchi yetarlicha bo'sh (≥ 40°) yo'nalish, bo'lmasa eng bo'shi
+      let best = cands.find(c => gap(c) >= 0.7);
+      if (best === undefined) best = cands.reduce((b, c) => gap(c) > gap(b) ? c : b);
+      const r = NR + 10;
+      tx = x + Math.cos(best) * (r + (Math.abs(Math.cos(best)) > 0.3 ? 4 : 0));
+      ty = y + Math.sin(best) * r + (Math.sin(best) > 0.3 ? 2 : 0);
+    }
+    g += `<g class="nd ${o.nodeCls ? o.nodeCls(i) : ""}" data-n="${i}"><circle cx="${x}" cy="${y}" r="${NR}"/><text x="${x}" y="${y}">${esc(G.labels[i])}</text>${tag !== "" && tag !== undefined ? `<text class="tag" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${esc(tag)}</text>` : ""}</g>`;
+  });
+  svg.innerHTML = g;
+}
+/* Muharrir: bo'sh joyni bosish — tugun qo'shish, ikki tugunni ketma-ket bosish — qirra,
+   tugunni sudrash — joyini o'zgartirish, "O'chirish" rejimida bosish — o'chirish.
+   opts: { G, redraw(), changed(), mode(): "edit"|"del", weight(): number|undefined, maxN, allowLoops, multi } */
+function graphEditor(svg, opts) {
+  let drag = null, sel = -1, moved = false;
+  const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+  const vb = () => svg.viewBox.baseVal;
+  const clamp = ([x, y]) => [Math.max(NR + 2, Math.min(vb().width - NR - 2, x)), Math.max(NR + 2, Math.min(vb().height - NR - 2, y))];
+  const api = { get sel() { return sel; }, clear() { sel = -1; } };
+  svg.addEventListener("pointerdown", e => {
+    const G = opts.G();
+    const nEl = e.target.closest("[data-n]"), eEl = e.target.closest("[data-e]");
+    moved = false;
+    if (nEl) { drag = +nEl.dataset.n; svg.setPointerCapture(e.pointerId); return; }
+    drag = null;
+    if (opts.mode() === "del") {
+      if (eEl) { G.edges.splice(+eEl.dataset.e, 1); sel = -1; opts.changed(); }
+      return;
+    }
+    if (eEl) { if (opts.edgeClick) opts.edgeClick(+eEl.dataset.e); return; }
+    if (opts.noAdd) { sel = -1; opts.redraw(); return; }
+    if (G.pos.length >= (opts.maxN || 26)) return;
+    G.pos.push(clamp(pt(e)));
+    G.labels.push(opts.label ? opts.label(G.pos.length - 1) : String(G.pos.length));
+    sel = -1; opts.changed();
+  });
+  svg.addEventListener("pointermove", e => {
+    if (drag === null) return;
+    const G = opts.G(), p = clamp(pt(e)), o = G.pos[drag];
+    if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 3 || moved) { moved = true; G.pos[drag] = p; opts.redraw(); }
+  });
+  svg.addEventListener("pointerup", () => {
+    if (drag === null) return;
+    const G = opts.G(), i = drag; drag = null;
+    if (moved) return;
+    if (opts.mode() === "del") {
+      G.edges = G.edges.filter(e => e.u !== i && e.v !== i).map(e => ({ ...e, u: e.u > i ? e.u - 1 : e.u, v: e.v > i ? e.v - 1 : e.v }));
+      G.pos.splice(i, 1); G.labels.splice(i, 1);
+      if (opts.relabel) G.labels = G.pos.map((_, k) => opts.label(k));
+      sel = -1; opts.changed(); return;
+    }
+    if (opts.nodeClick && opts.nodeClick(i)) return;
+    if (sel === -1) { sel = i; opts.redraw(); return; }
+    if (sel === i && !opts.allowLoops) { sel = -1; opts.redraw(); return; }
+    const u = sel, v = i;
+    const ex = G.edges.findIndex(e => (e.u === u && e.v === v) || (!G.directed && e.u === v && e.v === u));
+    if (ex >= 0 && !opts.multi) G.edges.splice(ex, 1);
+    else G.edges.push({ u, v, w: opts.weight ? opts.weight() : undefined });
+    sel = -1; opts.changed();
+  });
+  return api;
+}
+/* Doira bo'ylab joylashtirish */
+function circlePos(n, W = 760, H = 400, r) {
+  r = r || Math.min(W, H) / 2 - 40;
+  return Array.from({ length: n }, (_, i) => [W / 2 + r * Math.cos(-Math.PI / 2 + 2 * Math.PI * i / n), H / 2 + r * Math.sin(-Math.PI / 2 + 2 * Math.PI * i / n)].map(v => Math.round(v)));
+}
+const LET = i => i < 26 ? String.fromCharCode(65 + i) : "N" + i;
+function adjList(G) {
+  const A = G.pos.map(() => []);
+  G.edges.forEach((e, j) => { A[e.u].push({ v: e.v, w: e.w, j }); if (!G.directed && e.u !== e.v) A[e.v].push({ v: e.u, w: e.w, j }); });
+  return A;
+}
+/* Qadamli animatsiya boshqaruvchisi */
+function player(o) {
+  // o: {count(), step(i), speed(): ms, onState(playing)}
+  let i = 0, t = null;
+  const api = {
+    get i() { return i; },
+    set(k) { i = Math.max(0, Math.min(o.count(), k)); o.step(i); },
+    next() { if (i < o.count()) api.set(i + 1); else api.stop(); },
+    prev() { api.stop(); api.set(i - 1); },
+    play() { if (t) return api.stop(); if (i >= o.count()) api.set(0); t = setInterval(api.next, o.speed()); o.onState && o.onState(true); },
+    stop() { clearInterval(t); t = null; o.onState && o.onState(false); },
+    reset() { api.stop(); api.set(0); },
+    get playing() { return !!t; }
+  };
+  return api;
+}
+
+{
+const PRIMES = n => { const p = []; for (let i = 2; i <= n; i++) if (p.every(q => i % q)) p.push(i); return p; };
+const PRESETS = [
+  { U: "1..30", A: Array.from({ length: 15 }, (_, i) => 2 * i + 2).join(", "), B: Array.from({ length: 10 }, (_, i) => 3 * i + 3).join(", "), C: PRIMES(30).join(", "), names: ["juft", "3 ga karrali", "tub"] },
+  { U: "Ali, Vali, Zarina, Madina, Jasur, Dilnoza, Sardor, Malika, Bekzod, Nodira, Aziz, Kamola, Otabek, Shahnoza",
+    A: "Ali, Zarina, Jasur, Sardor, Bekzod, Aziz, Kamola", B: "Vali, Zarina, Madina, Sardor, Nodira, Aziz", C: "Ali, Madina, Jasur, Sardor, Malika, Nodira, Otabek",
+    names: ["Python", "Java", "SQL"] },
+  { U: "a..z", A: "a, e, i, o, u", B: [...new Set("kombinatorika")].join(", "), C: [...new Set("grafnazariyasi")].join(", "), names: ["unlilar", "«kombinatorika»", "«graf nazariyasi»"] }
+];
+const EXPRS = ["A ∪ B", "A ∩ B", "A \\ B", "A Δ B", "Aᶜ", "(A ∪ B)ᶜ", "Aᶜ ∩ Bᶜ", "A ∩ B ∩ C", "(A ∩ B) ∪ C", "A Δ B Δ C", "(A ∪ B) \\ C"];
+const state = { preset: 0, U: [], S: [[], [], []], R: new Set(), filter: null, names: PRESETS[0].names };
+const NAMES = ["A", "B", "C"];
+
+/* ---------- To'plamlarni o'qish ---------- */
+function parseList(txt) {
+  const out = [];
+  txt.split(/[,;]+/).map(s => s.trim()).filter(Boolean).forEach(tok => {
+    const m = tok.match(/^(-?\d+)\s*\.\.\s*(-?\d+)$/), ml = tok.match(/^([a-z])\s*\.\.\s*([a-z])$/i);
+    if (m) { const a = +m[1], b = +m[2]; for (let i = a; i <= b && out.length < 200; i++) out.push(String(i)); }
+    else if (ml) { for (let c = ml[1].charCodeAt(0); c <= ml[2].charCodeAt(0); c++) out.push(String.fromCharCode(c)); }
+    else out.push(tok);
+  });
+  return [...new Set(out)];
+}
+function readSets() {
+  const U = parseList($("inU").value).slice(0, 120);
+  const S = ["inA", "inB", "inC"].map(id => parseList($(id).value));
+  const outside = S.flatMap((s, i) => s.filter(x => !U.includes(x)).map(x => `${x} (${NAMES[i]})`));
+  $("setErr").textContent = outside.length ? `U ga tegishli emas, hisobga olinmadi: ${outside.slice(0, 6).join(", ")}${outside.length > 6 ? " …" : ""}` : "";
+  state.U = U; state.S = S.map(s => s.filter(x => U.includes(x)));
+}
+
+/* ---------- Ifoda tahlilchisi (rekursiv tushish) ---------- */
+function tokenize(s) {
+  const map = { "u": "∪", "U": "∪", "+": "∪", "|": "∪", "∪": "∪", "n": "∩", "*": "∩", "&": "∩", "∩": "∩", "-": "\\", "\\": "\\", "^": "Δ", "Δ": "Δ", "'": "ᶜ", "ᶜ": "ᶜ", "(": "(", ")": ")", "A": "A", "a": "A", "B": "B", "b": "B", "C": "C", "c": "C", "∅": "∅", "Ø": "∅", "0": "∅", "Ω": "Ω" };
+  const t = [];
+  for (const ch of s) { if (/\s/.test(ch)) continue; if (!map[ch]) throw `Noma'lum belgi: «${ch}»`; t.push(map[ch]); }
+  return t;
+}
+function parse(src) {
+  const t = tokenize(src); let p = 0;
+  const peek = () => t[p], eat = x => { if (t[p] !== x) throw x === ")" ? "Yopuvchi qavs «)» yetishmaydi" : `«${x}» kutilgan edi`; p++; };
+  function atom() {
+    let n;
+    const c = peek();
+    if (c === "(") { p++; n = binary(); eat(")"); }
+    else if ("ABC".includes(c) && c) { p++; n = { v: "ABC".indexOf(c) }; }
+    else if (c === "∅") { p++; n = { k: false }; }
+    else if (c === "Ω") { p++; n = { k: true }; }
+    else throw c ? `«${c}» dan oldin to'plam kerak` : "Ifoda chala tugadi";
+    while (peek() === "ᶜ") { p++; n = { op: "ᶜ", a: n }; }
+    return n;
+  }
+  function inter() { let n = atom(); while (peek() === "∩") { p++; n = { op: "∩", a: n, b: atom() }; } return n; }
+  function binary() { let n = inter(); while (["∪", "\\", "Δ"].includes(peek())) { const op = t[p++]; n = { op, a: n, b: inter() }; } return n; }
+  if (!t.length) throw "Ifoda bo'sh";
+  const r = binary();
+  if (p < t.length) throw `Ortiqcha belgi: «${t[p]}»`;
+  return r;
+}
+function ev(n, m) { // m: [a,b,c] bool
+  if ("k" in n) return n.k;
+  if ("v" in n) return m[n.v];
+  const a = ev(n.a, m);
+  if (n.op === "ᶜ") return !a;
+  const b = ev(n.b, m);
+  return n.op === "∪" ? a || b : n.op === "∩" ? a && b : n.op === "\\" ? a && !b : a !== b;
+}
+const regName = r => NAMES.map((N, i) => (r >> (2 - i)) & 1 ? N : N + "ᶜ").join(" ∩ ");
+const regOf = x => state.S.reduce((r, s, i) => r | (s.includes(x) ? 4 >> i : 0), 0);
+
+/* ---------- Venn diagrammasi ---------- */
+const CIR = [[300, 152], [460, 152], [380, 280]], RAD = 126;
+const ANCH = { 4: [228, 135], 2: [532, 135], 1: [380, 352], 6: [380, 98], 5: [300, 248], 3: [460, 248], 7: [380, 200], 0: [70, 40] };
+function drawVenn() {
+  const W = 760, H = 430;
+  let g = `<defs>${CIR.map(([x, y], i) => `<clipPath id="cp${i}"><circle cx="${x}" cy="${y}" r="${RAD}"/></clipPath>`).join("")}`;
+  for (let r = 0; r < 8; r++)
+    g += `<mask id="mk${r}"><rect width="${W}" height="${H}" fill="#fff"/>${CIR.map(([x, y], i) => (r >> (2 - i)) & 1 ? "" : `<circle cx="${x}" cy="${y}" r="${RAD}" fill="#000"/>`).join("")}</mask>`;
+  g += `</defs><rect class="uni" x="8" y="8" width="${W - 16}" height="${H - 16}" rx="10"/>`;
+  g += `<text class="sl" x="22" y="${H - 20}">U</text>`;
+  for (let r = 0; r < 8; r++) {
+    let shape = `<rect class="reg ${state.R.has(r) ? "on" : ""}" data-r="${r}" x="8" y="8" width="${W - 16}" height="${H - 16}" mask="url(#mk${r})"/>`;
+    for (let i = 0; i < 3; i++) if ((r >> (2 - i)) & 1) shape = `<g clip-path="url(#cp${i})">${shape}</g>`;
+    g += shape;
+  }
+  g += CIR.map(([x, y]) => `<circle class="ring" cx="${x}" cy="${y}" r="${RAD}"/>`).join("");
+  g += `<text class="sl" x="150" y="48">A</text><text class="sl" x="596" y="48">B</text><text class="sl" x="522" y="396">C</text>`;
+  // Elementlarni sohalarga joylash
+  const byReg = Array.from({ length: 8 }, () => []);
+  state.U.forEach(x => byReg[regOf(x)].push(x));
+  byReg.forEach((els, r) => {
+    const [ax, ay] = ANCH[r], per = r === 0 ? 3 : r === 7 ? 3 : 4, maxL = r === 0 ? 12 : r === 7 ? 3 : 4;
+    const lines = [];
+    for (let i = 0; i < els.length; i += per) lines.push(els.slice(i, i + per));
+    let shown = lines.slice(0, maxL);
+    const rest = els.length - shown.flat().length;
+    const y0 = r === 0 ? ay : ay - (shown.length - 1) * 8;
+    shown.forEach((ln, k) => g += `<text class="el ${state.R.has(r) ? "in" : ""}" x="${ax}" y="${y0 + k * 16}">${esc(ln.join(" "))}</text>`);
+    if (rest > 0) g += `<text class="el" x="${ax}" y="${y0 + shown.length * 16}">+${rest} ta</text>`;
+  });
+  $("venn").innerHTML = g;
+  state.byReg = byReg;
+}
+const vt = tipper($("vWrap"), $("vTip"));
+$("venn").addEventListener("mousemove", e => {
+  const r = e.target.dataset && e.target.dataset.r;
+  if (r === undefined) return vt.hide();
+  const els = state.byReg[r];
+  vt.show(e, `${regName(+r)} · ${els.length} ta${state.R.has(+r) ? " · ifodada ✓" : ""}`);
+});
+$("venn").addEventListener("mouseleave", vt.hide);
+$("venn").addEventListener("click", e => {
+  const r = e.target.dataset && e.target.dataset.r; if (r === undefined) return;
+  state.filter = state.filter === +r ? null : +r; renderList();
+});
+
+/* ---------- Asosiy ---------- */
+function render() {
+  readSets();
+  const [A, B, C] = state.S, U = state.U;
+  let ast = null;
+  try { ast = parse($("expr").value); $("exprErr").textContent = ""; }
+  catch (e) { $("exprErr").textContent = e; }
+  if (ast) { state.R = new Set(); for (let r = 0; r < 8; r++) if (ev(ast, [r >> 2 & 1, r >> 1 & 1, r & 1].map(Boolean))) state.R.add(r); }
+  const res = U.filter(x => state.R.has(regOf(x)));
+  state.res = res;
+  document.querySelectorAll("#exprPresets button").forEach(b => b.classList.toggle("on", b.dataset.e.replace(/\s/g, "") === $("expr").value.replace(/\s/g, "")));
+
+  const I = (...ix) => U.filter(x => ix.every(i => state.S[i].includes(x))).length;
+  const uni = U.filter(x => regOf(x)).length;
+  $("kRes").textContent = res.length;
+  $("kUni").textContent = uni;
+  $("kPow").textContent = big(2n ** BigInt(res.length));
+  $("kReg").textContent = state.R.size;
+  $("vennTitle").textContent = `Venn diagrammasi · X = ${$("expr").value.trim() || "—"} · |X| = ${res.length}`;
+  drawVenn();
+
+  // Inklyuziya-ekskluziya
+  const terms = [
+    ["+", "|A|", A.length], ["+", "|B|", B.length], ["+", "|C|", C.length],
+    ["−", "|A ∩ B|", I(0, 1)], ["−", "|A ∩ C|", I(0, 2)], ["−", "|B ∩ C|", I(1, 2)], ["+", "|A ∩ B ∩ C|", I(0, 1, 2)]];
+  let sum = 0, rows = `<tr><th>Ishora</th><th>Had</th><th style="text-align:right">Qiymat</th></tr>`;
+  terms.forEach(([s, n, v]) => { sum += s === "+" ? v : -v; rows += `<tr><td class="mono">${s}</td><td class="mono">${n}</td><td class="n">${s === "−" ? "−" : "+"}${v}</td></tr>`; });
+  rows += `<tr class="total"><td></td><td>|A ∪ B ∪ C|</td><td class="n">${sum}</td></tr>`;
+  $("ieSteps").innerHTML = rows;
+  $("ieNote").innerHTML = `Bevosita sanash: <b>${uni}</b> ta element kamida bitta to'plamda. Formula natijasi ${sum === uni ? '<span class="ck">mos keladi ✓</span>' : "<b>mos emas</b>"}. ` +
+    `Hech qaysi to'plamga kirmaydiganlar: |U| − |A∪B∪C| = ${U.length} − ${uni} = <b>${U.length - uni}</b>.`;
+
+  // Rostlik jadvali
+  let tr = `<tr><th>A</th><th>B</th><th>C</th><th>Soha</th><th style="text-align:right">Elementlar</th><th style="text-align:right">X</th></tr>`;
+  for (let r = 7; r >= 0; r--) {
+    const cnt = U.filter(x => regOf(x) === r).length, on = state.R.has(r);
+    tr += `<tr class="${on ? "cur" : ""}"><td class="mono">${r >> 2 & 1}</td><td class="mono">${r >> 1 & 1}</td><td class="mono">${r & 1}</td><td class="mono">${regName(r)}</td><td class="n">${cnt}</td><td class="n">${on ? "1" : "0"}</td></tr>`;
+  }
+  $("truth").innerHTML = tr;
+  const dnfTerms = [...state.R].sort((a, b) => b - a).map(regName);
+  $("dnf").innerHTML = ast ? `Mukammal diz'yunktiv shakl: X = ${dnfTerms.length ? dnfTerms.map(t => `(${t})`).join(" ∪ ") : "∅"}. ` +
+    `Har qanday ifoda 8 ta sohaning qaysilarini olishi bilan aniqlanadi, shuning uchun 3 to'plamdan jami <b>2⁸ = 256</b> xil ifoda hosil bo'ladi.` : "";
+
+  // Bit maskalar
+  const bitRow = (name, set, cls = "") => `<div class="${cls}"><b>${name}</b>${U.map(x => `<i class="${set.includes(x) ? "one" : ""}" title="${esc(x)}">${set.includes(x) ? 1 : 0}</i>`).join("")}</div>`;
+  $("bits").innerHTML = `<div><b>U</b>${U.map(x => `<i title="${esc(x)}">·</i>`).join("")}</div>` + bitRow("A", A) + bitRow("B", B) + bitRow("C", C) + bitRow("X", res, "res");
+
+  // Statistika
+  const AB = I(0, 1), AuB = U.filter(x => A.includes(x) || B.includes(x)).length;
+  $("stats").innerHTML = `
+    <dt>|U|, |A|, |B|, |C|</dt><dd>${U.length}, ${A.length}, ${B.length}, ${C.length}</dd>
+    <dt>A ma'nosi</dt><dd>${esc(state.names[0] || "—")}</dd><dt>B ma'nosi</dt><dd>${esc(state.names[1] || "—")}</dd><dt>C ma'nosi</dt><dd>${esc(state.names[2] || "—")}</dd>
+    <dt>Dekart ko'paytma</dt><dd>|A × B| = ${A.length} · ${B.length} = ${A.length * B.length}</dd>
+    <dt>Bulean</dt><dd>|P(A)| = 2${sup(A.length)} = ${big(2n ** BigInt(A.length))}</dd>
+    <dt>Jakkard o'xshashligi</dt><dd>|A∩B| / |A∪B| = ${AB}/${AuB} = ${AuB ? (AB / AuB).toFixed(3) : "—"}</dd>
+    <dt>A ⊆ B ?</dt><dd>${A.every(x => B.includes(x)) ? "ha" : "yo'q"}</dd>
+    <dt>X elementlari</dt><dd>${res.length ? esc(res.slice(0, 20).join(", ")) + (res.length > 20 ? " …" : "") : "∅"}</dd>`;
+  const lhs = U.filter(x => !A.includes(x) && !B.includes(x)).length, lhs2 = U.filter(x => !(A.includes(x) && B.includes(x))).length;
+  $("morgan").innerHTML = `De Morgan qonunlari shu to'plamlarda: |(A ∪ B)ᶜ| = |Aᶜ ∩ Bᶜ| = <b>${lhs}</b> <span class="ck">✓</span>, ` +
+    `|(A ∩ B)ᶜ| = |Aᶜ ∪ Bᶜ| = <b>${lhs2}</b> <span class="ck">✓</span>. Ikkala tomonning sohalar jadvali bir xil, shuning uchun tenglik har qanday to'plamlar uchun o'rinli.`;
+  renderList();
+}
+
+function renderList() {
+  const U = state.U, f = state.filter;
+  let h = `<thead><tr><th class="l">#</th><th class="l">Element</th>${NAMES.map(n => `<th class="c">${n}</th>`).join("")}<th class="l">Soha</th><th class="c">X ga kiradimi</th></tr></thead><tbody>`;
+  let shown = 0;
+  U.forEach((x, i) => {
+    const r = regOf(x);
+    if (f !== null && r !== f) return;
+    shown++;
+    const inX = state.R.has(r);
+    h += `<tr class="${inX ? "sel" : ""}"><td class="l">${i + 1}</td><td class="l">${esc(x)}</td>${[4, 2, 1].map(b => `<td class="c">${r & b ? "✓" : "·"}</td>`).join("")}<td class="l">${regName(r)}</td><td class="c">${inX ? "ha" : "—"}</td></tr>`;
+  });
+  $("list").innerHTML = h + "</tbody>";
+  $("listTitle").textContent = `U ning barcha elementlari · ${U.length} ta`;
+  $("listCount").textContent = f === null ? `${state.res.length} ta element X ga kiradi (belgilangan qatorlar)` : `Filtr: ${regName(f)} · ${shown} ta element`;
+}
+
+/* ---------- Boshqaruv ---------- */
+function loadPreset(i) {
+  const p = PRESETS[i]; state.preset = i; state.names = p.names; state.filter = null;
+  $("inU").value = p.U; $("inA").value = p.A; $("inB").value = p.B; $("inC").value = p.C;
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", +b.dataset.p === i));
+  render();
+}
+$("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (b) loadPreset(+b.dataset.p); });
+["inU", "inA", "inB", "inC"].forEach(id => $(id).addEventListener("input", () => {
+  state.names = ["", "", ""]; state.filter = null;
+  document.querySelectorAll("#presets button").forEach(b => b.classList.remove("on")); render();
+}));
+$("expr").addEventListener("input", () => { state.filter = null; render(); });
+$("exprPresets").innerHTML = EXPRS.map(e => `<button data-e="${esc(e)}">${esc(e)}</button>`).join("");
+$("exprPresets").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { $("expr").value = b.dataset.e; state.filter = null; render(); } });
+$("ops").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const inp = $("expr"), s = inp.selectionStart ?? inp.value.length, en = inp.selectionEnd ?? s;
+  if (b.dataset.t === "⌫") { const a = s === en ? Math.max(0, s - 1) : s; inp.value = inp.value.slice(0, a) + inp.value.slice(en); inp.setSelectionRange(a, a); }
+  else { const t = "∪∩\\Δ".includes(b.dataset.t) ? ` ${b.dataset.t} ` : b.dataset.t; inp.value = inp.value.slice(0, s) + t + inp.value.slice(en); inp.setSelectionRange(s + t.length, s + t.length); }
+  inp.focus(); state.filter = null; render();
+});
+
+loadPreset(0);
+}
+</script>
+</body>
+</html>

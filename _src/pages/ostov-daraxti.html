@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>Ostov Daraxti Laboratoriyasi</title>
+<meta name="claude:search" content="Minimal ostov daraxti laboratoriyasi: vaznli graf tahrirlanadi, Kruskal va Prim algoritmlari qadamma-qadam animatsiya qilinadi, sikl hosil qiluvchi qirralar rad etiladi. Kirxgof matritsa-daraxt teoremasi bilan ostov daraxtlar soni, Keli formulasi va daraxt xossalari tekshiriladi.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#2f7a3d, #7fd08d); --accent-soft: light-dark(#dff0e2, #1d3a23); --bar: light-dark(#b2d9b9, #34603d); --hl: light-dark(#c2410c, #fb9a5b); --hl-soft: light-dark(#fbe5d8, #3f2617); }
+.ck { color: var(--ok); font-weight: 600; } .no { color: var(--hl); font-weight: 600; }
+.scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Daraxtlar · 11-mavzu · Minimal ostov daraxti</div>
+  <h1>Minimal ostov daraxti: shaharlarni eng arzon kabel bilan qanday bog'lash mumkin?</h1>
+  <p class="lede">Daraxt — sikllarsiz bog'lamli graf, n ta tugunli daraxtda doim <b>n − 1</b> ta qirra bor. Grafning barcha tugunlarini qamrab olgan daraxt
+  <b>ostov daraxti</b> deyiladi. Kruskal (eng arzon qirradan boshlab, sikl hosil qilmasa olamiz) va Prim (bitta tugundan o'stiramiz) bir xil minimal vaznni beradi.
+  Ostov daraxtlari soni Kirxgof teoremasi bilan determinant orqali topiladi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field"><span class="lbl">Tayyor graflar</span><div class="presets" id="presets"></div></div>
+    <div class="field"><span class="lbl">Algoritm</span><div class="seg" id="algSeg"><button data-a="kruskal" class="on">Kruskal</button><button data-a="prim">Prim</button></div></div>
+    <div class="field" id="startF"><label for="start">Prim uchun boshlang'ich tugun</label><select id="start"></select></div>
+    <div class="field">
+      <label for="wNum">Yangi qirra vazni</label>
+      <div class="row"><input type="number" id="wNum" min="1" max="99" value="10"><span class="hint" style="margin:0">Qirrani bosing — vazni shu songa o'zgaradi</span></div>
+    </div>
+    <div class="field"><label for="speed">Animatsiya tezligi</label><input type="range" id="speed" min="60" max="900" value="480" style="width:100%" aria-label="Tezlik"></div>
+    <div class="btns"><button class="btn ghost" id="resetBtn">⟲</button><button class="btn ghost" id="prevBtn">←</button><button class="btn ghost" id="nextBtn">→</button><button class="btn acc" id="playBtn">▶ Qurish</button></div>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kW">—</div><div class="l">Minimal ostov daraxti vazni</div></div>
+      <div class="card kpi"><div class="v" id="kE">—</div><div class="l">Qirralar (n − 1 bo'lishi kerak)</div></div>
+      <div class="card kpi"><div class="v" id="kT">—</div><div class="l">Ostov daraxtlar soni τ(G)</div></div>
+      <div class="card kpi"><div class="v" id="kAll">—</div><div class="l">Grafning to'liq vazni</div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="gmodes">
+        <div class="seg" id="modeSeg"><button data-m="edit" class="on">Chizish</button><button data-m="del">O'chirish</button></div>
+        <button class="btn ghost" id="clearBtn" style="width:auto;min-height:36px;padding:6px 12px">Tozalash</button>
+        <span class="hint" id="gInfo" style="margin:0"></span>
+      </div>
+      <svg class="graph" id="graph" role="img" aria-label="Vaznli graf"></svg>
+      <div class="legend"><span style="--c:var(--accent)">Daraxtga olingan qirra</span><span style="--c:var(--hl)">Hozir ko'rilayotgan qirra</span><span style="--c:var(--line)">Rad etilgan / hali ko'rilmagan</span></div>
+      <p class="hint" id="sample"></p>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2 id="logTitle">Algoritm qadamlari</h2>
+    <div class="tbl-wrap" style="max-height:420px"><table class="steps" id="log"></table></div>
+  </div>
+  <div class="card">
+    <h2 id="codeTitle">Kod</h2>
+    <pre class="code" id="code"></pre>
+    <p class="note" id="codeNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Kirxgof teoremasi: L = D − A</h2>
+    <div class="scroll"><table class="mat" id="lap"></table></div>
+    <p class="note" id="lapNote"></p>
+  </div>
+  <div class="card stats">
+    <h2>Daraxt xossalari</h2>
+    <dl id="stats"></dl>
+    <p class="note">Ekvivalent ta'riflar: (1) bog'lamli va sikllarsiz; (2) bog'lamli va |E| = |V| − 1; (3) har ikki tugun orasida yagona oddiy yo'l;
+    (4) istalgan qirra olib tashlansa bog'lamlilik buziladi. Keli formulasi: to'liq graf Kₙ da <b>nⁿ⁻²</b> ta ostov daraxti.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Barcha qirralar (vazn bo'yicha saralangan)</h2>
+  <div class="tbl-wrap"><table class="dist" id="table"></table></div>
+</section>
+
+<footer>Ostov daraxti laboratoriyasi · Kruskal, Prim, Kirxgof · 11-mavzu: Daraxtlar, xossalari va ostov daraxti</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const W = 760, H = 400;
+const Ew = a => a.map(([u, v, w]) => ({ u, v, w }));
+const PRESETS = {
+  "Shaharlar": { pos: [[80, 100], [250, 250], [320, 170], [330, 340], [430, 250], [510, 170], [600, 90], [700, 170]], labels: ["NUK", "BUX", "NAV", "QAR", "SAM", "JIZ", "TOS", "FAR"],
+    edges: Ew([[0, 1, 55], [0, 2, 60], [1, 2, 10], [1, 3, 16], [2, 4, 14], [3, 4, 15], [4, 5, 10], [5, 6, 18], [6, 7, 25], [5, 7, 30], [2, 5, 20], [3, 2, 22], [4, 6, 30]]),
+    note: "Namunaviy taxminiy masofalar (×10 km) — kabel tortish narxi." },
+  "Olmos": { pos: [[250, 80], [510, 80], [250, 310], [510, 310]], edges: Ew([[0, 1, 4], [0, 2, 3], [0, 3, 2], [1, 3, 5], [2, 3, 1]]) },
+  "K₅ (vaznli)": { pos: circlePos(5, W, H), edges: Ew([[0, 1, 7], [0, 2, 3], [0, 3, 9], [0, 4, 4], [1, 2, 6], [1, 3, 2], [1, 4, 8], [2, 3, 5], [2, 4, 1], [3, 4, 10]]) },
+  "Panjara 3×3": { pos: [0, 1, 2].flatMap(r => [0, 1, 2].map(c => [230 + c * 150, 70 + r * 130])), edges: Ew([[0, 1, 4], [1, 2, 8], [3, 4, 2], [4, 5, 7], [6, 7, 6], [7, 8, 3], [0, 3, 5], [3, 6, 9], [1, 4, 1], [4, 7, 4], [2, 5, 6], [5, 8, 2]]) }
+};
+const state = { G: null, mode: "edit", alg: "kruskal", start: 0, preset: "Shaharlar", run: null };
+
+function load(name) {
+  const P = PRESETS[name]; state.preset = name;
+  state.G = { pos: P.pos.map(p => p.slice()), labels: P.labels || P.pos.map((_, i) => LET(i)), edges: P.edges.map(e => ({ ...e })), directed: false };
+  $("sample").textContent = P.note || ""; state.start = 0; ed.clear(); compute();
+}
+$("presets").innerHTML = Object.keys(PRESETS).map(k => `<button data-p="${k}">${k}</button>`).join("") + `<button data-p="rnd">Tasodifiy</button>`;
+$("presets").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.p !== "rnd") return load(b.dataset.p);
+  const n = 8, pos = circlePos(n, W, H), edges = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (j === i + 1 || Math.random() < .3) edges.push({ u: i, v: j, w: 1 + Math.floor(Math.random() * 30) });
+  state.G = { pos, labels: pos.map((_, i) => LET(i)), edges, directed: false }; state.preset = null; $("sample").textContent = "Tasodifiy vaznlar 1…30."; compute();
+});
+$("algSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.alg = b.dataset.a; document.querySelectorAll("#algSeg button").forEach(x => x.classList.toggle("on", x === b)); compute(); });
+$("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.m; document.querySelectorAll("#modeSeg button").forEach(x => x.classList.toggle("on", x === b)); ed.clear(); pl.set(pl.i); });
+$("clearBtn").addEventListener("click", () => { state.G = { pos: [], labels: [], edges: [], directed: false }; state.preset = null; compute(); });
+$("start").addEventListener("change", e => { state.start = +e.target.value; compute(); });
+
+const wIn = () => Math.max(1, Math.min(99, Math.round(+$("wNum").value || 1)));
+const ed = graphEditor($("graph"), { G: () => state.G, redraw: () => pl.set(pl.i), changed: () => { state.preset = null; compute(); }, mode: () => state.mode, label: i => LET(i), relabel: false, maxN: 16, weight: wIn,
+  edgeClick: j => { state.G.edges[j].w = wIn(); state.preset = null; compute(); } });
+
+function kruskal(G) {
+  const par = G.pos.map((_, i) => i), find = x => par[x] === x ? x : (par[x] = find(par[x]));
+  const order = G.edges.map((e, j) => j).sort((a, b) => G.edges[a].w - G.edges[b].w || a - b), steps = [];
+  let taken = 0;
+  for (const j of order) {
+    const e = G.edges[j], a = find(e.u), b = find(e.v);
+    if (a === b) steps.push({ j, ok: false, why: `${G.labels[e.u]} va ${G.labels[e.v]} allaqachon bitta daraxtda — sikl hosil bo'ladi` });
+    else { par[a] = b; taken++; steps.push({ j, ok: true, why: `ikki xil komponentani birlashtiradi (${taken}-qirra)` }); }
+    if (taken === G.pos.length - 1) break;
+  }
+  return steps;
+}
+function prim(G, s) {
+  const n = G.pos.length, inT = new Array(n).fill(false), steps = []; if (!n) return steps;
+  inT[s] = true;
+  for (let t = 1; t < n; t++) {
+    let best = -1;
+    G.edges.forEach((e, j) => { if (inT[e.u] !== inT[e.v] && (best < 0 || e.w < G.edges[best].w)) best = j; });
+    if (best < 0) break;
+    const e = G.edges[best], nv = inT[e.u] ? e.v : e.u; inT[nv] = true;
+    const cands = G.edges.filter(x => inT[x.u] !== inT[x.v] || x === e).length;
+    steps.push({ j: best, ok: true, why: `daraxtdan chiquvchi eng arzon qirra → ${G.labels[nv]} qo'shildi` });
+  }
+  return steps;
+}
+function detB(M) { // Bareiss — butun sonli aniq determinant
+  const n = M.length; if (!n) return 1n;
+  const A = M.map(r => r.map(BigInt)); let sign = 1n, prev = 1n;
+  for (let k = 0; k < n - 1; k++) {
+    if (A[k][k] === 0n) { const p = A.findIndex((r, i) => i > k && r[k] !== 0n); if (p < 0) return 0n; [A[k], A[p]] = [A[p], A[k]]; sign = -sign; }
+    for (let i = k + 1; i < n; i++) for (let j = k + 1; j < n; j++) A[i][j] = (A[i][j] * A[k][k] - A[i][k] * A[k][j]) / prev;
+    prev = A[k][k];
+  }
+  return sign * A[n - 1][n - 1];
+}
+
+function compute() {
+  const G = state.G, n = G.pos.length;
+  state.start = Math.min(state.start, Math.max(0, n - 1));
+  $("start").innerHTML = G.labels.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join(""); $("start").value = state.start;
+  $("startF").style.display = state.alg === "prim" ? "" : "none";
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === state.preset));
+  const ks = kruskal(G), ps = prim(G, state.start);
+  const wK = ks.filter(s => s.ok).reduce((a, s) => a + G.edges[s.j].w, 0), wP = ps.reduce((a, s) => a + G.edges[s.j].w, 0);
+  state.run = { steps: state.alg === "kruskal" ? ks : ps, wK, wP, kOk: ks.filter(s => s.ok).length };
+  // Laplasian
+  const L = G.pos.map(() => new Array(n).fill(0));
+  G.edges.forEach(e => { if (e.u === e.v) return; L[e.u][e.u]++; L[e.v][e.v]++; L[e.u][e.v]--; L[e.v][e.u]--; });
+  const minor = L.slice(1).map(r => r.slice(1)), tau = n ? detB(minor) : 0n;
+  state.run.tau = tau;
+  $("kW").textContent = state.run.kOk === n - 1 ? fmt(wK) : "—";
+  $("kE").textContent = `${state.run.kOk} / ${Math.max(0, n - 1)}`;
+  $("kT").textContent = big(tau);
+  $("kAll").textContent = fmt(G.edges.reduce((a, e) => a + e.w, 0));
+
+  // Kod
+  $("codeTitle").textContent = state.alg === "kruskal" ? "Kruskal: DSU (birlashtirish–qidirish)" : "Prim: daraxtni o'stirish";
+  $("code").innerHTML = state.alg === "kruskal" ? `<span class="k">def</span> kruskal(n, edges):
+    parent = list(range(n))
+    <span class="k">def</span> find(x):                  <span class="c"># komponenta "boshlig'i"</span>
+        <span class="k">while</span> parent[x] != x: x = parent[x]
+        <span class="k">return</span> x
+    tree = []
+    <span class="k">for</span> w, u, v <span class="k">in</span> sorted(edges):   <span class="c"># arzonidan boshlab</span>
+        a, b = find(u), find(v)
+        <span class="k">if</span> a != b:                   <span class="c"># sikl hosil qilmaydi</span>
+            parent[a] = b; tree.append((u, v, w))
+    <span class="k">return</span> tree` : `<span class="k">import</span> heapq
+<span class="k">def</span> prim(adj, s):
+    seen, tree = {s}, []
+    heap = [(w, s, v) <span class="k">for</span> v, w <span class="k">in</span> adj[s]]
+    heapq.heapify(heap)
+    <span class="k">while</span> heap:
+        w, u, v = heapq.heappop(heap)   <span class="c"># eng arzon chiquvchi qirra</span>
+        <span class="k">if</span> v <span class="k">in</span> seen: <span class="k">continue</span>
+        seen.add(v); tree.append((u, v, w))
+        <span class="k">for</span> x, wx <span class="k">in</span> adj[v]: heapq.heappush(heap, (wx, v, x))
+    <span class="k">return</span> tree`;
+  $("codeNote").innerHTML = `Kruskal: O(|E| log |E|) — saralash ustunlik qiladi, siyrak graflar uchun qulay. Prim (uyum bilan): O(|E| log |V|), zich graflar uchun qulay. ` +
+    `Bu grafda: Kruskal = <b>${fmt(wK)}</b>, Prim = <b>${fmt(wP)}</b> ${wK === wP ? '<span class="ck">— vaznlar teng ✓</span>' : "(graf bog'lamli emas)"}. Daraxtlarning o'zi har xil bo'lishi mumkin (teng vaznli qirralar bo'lsa).`;
+
+  // Laplasian jadvali
+  $("lap").innerHTML = n && n <= 10 ? `<tr><th></th>${G.labels.map(l => `<th>${esc(l)}</th>`).join("")}</tr>` + L.map((r, i) => `<tr><th>${esc(G.labels[i])}</th>${r.map((x, j) => `<td class="${i === 0 || j === 0 ? "" : x ? "nz" : ""}" style="${i === 0 || j === 0 ? "opacity:.35" : ""}">${x < 0 ? "−" + -x : x}</td>`).join("")}</tr>`).join("") : `<tr><td>${n ? "10 tadan ko'p tugun — jadval yashirildi" : "—"}</td></tr>`;
+  const allK = G.edges.length === n * (n - 1) / 2 && new Set(G.edges.map(e => Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v))).size === G.edges.length;
+  $("lapNote").innerHTML = `Diagonalda darajalar, qo'shnilar uchun −1. Birinchi qator va ustun (xira) o'chiriladi, qolgan ${Math.max(0, n - 1)}×${Math.max(0, n - 1)} minorning determinanti
+    <b>τ(G) = ${big(tau)}</b> — grafdagi barcha ostov daraxtlari soni. ${allK && n >= 2 ? `Graf to'liq K${sub(n)}: Keli formulasi ${n}${sup(n - 2)} = ${big(BigInt(n) ** BigInt(n - 2))} ${BigInt(n) ** BigInt(n - 2) === tau ? '<span class="ck">✓</span>' : ""}.` : `Algoritm shulardan eng yengilini ${G.edges.length} ta qirradan ${state.run.steps.length} qadamda topdi.`}`;
+  pl.stop(); pl.set(Math.ceil(state.run.steps.length * .6));
+}
+
+function frame(i) {
+  const G = state.G, r = state.run; if (!r) return;
+  const stat = {}; r.steps.slice(0, i).forEach(s => stat[s.j] = s.ok ? "on" : "dim");
+  const cur = i > 0 ? r.steps[i - 1].j : -1;
+  const inTree = new Set(); r.steps.slice(0, i).forEach(s => { if (s.ok) { inTree.add(G.edges[s.j].u); inTree.add(G.edges[s.j].v); } });
+  if (state.alg === "prim" && G.pos.length) inTree.add(state.start);
+  drawGraph($("graph"), G, { W, H, weights: true, nodeCls: v => (inTree.has(v) ? "on" : "") + (v === ed.sel ? " sel" : ""), edgeCls: j => j === cur ? "hl" : stat[j] || "", empty: "Bo'sh joyni bosib tugun qo'shing" });
+  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+  let acc = 0;
+  $("log").innerHTML = `<tr><th>#</th><th>Qirra</th><th style="text-align:right">Vazn</th><th>Qaror</th><th style="text-align:right">Jami</th></tr>` +
+    r.steps.map((s, t) => { const e = G.edges[s.j]; if (s.ok) acc += e.w; return `<tr class="${t === i - 1 ? "cur" : ""}" style="${t >= i ? "opacity:.4" : ""}"><td class="mono">${t + 1}</td><td class="mono nw">${esc(G.labels[e.u])}–${esc(G.labels[e.v])}</td><td class="n">${e.w}</td><td>${s.ok ? '<span class="ck">olindi</span>' : '<span class="no">rad</span>'} · ${s.why}</td><td class="n">${s.ok ? acc : ""}</td></tr>`; }).join("");
+  $("logTitle").textContent = `${state.alg === "kruskal" ? "Kruskal" : "Prim"} qadamlari · ${i} / ${r.steps.length}`;
+  renderInfo(i);
+}
+function renderInfo(i) {
+  const G = state.G, r = state.run, n = G.pos.length;
+  const treeE = r.steps.filter(s => s.ok).map(s => G.edges[s.j]);
+  const deg = G.pos.map(() => 0); treeE.forEach(e => { deg[e.u]++; deg[e.v]++; });
+  // daraxt diametri (qirralar soni bo'yicha) — ikki marta BFS
+  const A = G.pos.map(() => []); treeE.forEach(e => { A[e.u].push(e.v); A[e.v].push(e.u); });
+  const bfs = s => { const d = G.pos.map(() => -1); d[s] = 0; const q = [s]; while (q.length) { const u = q.shift(); A[u].forEach(v => { if (d[v] < 0) { d[v] = d[u] + 1; q.push(v); } }); } return d; };
+  let diam = 0; if (n && treeE.length === n - 1) { const d1 = bfs(0), far = d1.indexOf(Math.max(...d1)); diam = Math.max(...bfs(far)); }
+  $("stats").innerHTML = `
+    <dt>|V|, |E(G)|</dt><dd>${n}, ${G.edges.length}</dd>
+    <dt>Daraxt qirralari</dt><dd>${treeE.length} = |V| − 1 ${treeE.length === n - 1 ? '<span class="ck">✓</span>' : "(graf bog'lamli emas)"}</dd>
+    <dt>Olib tashlangan qirralar</dt><dd>${G.edges.length - treeE.length} = |E| − |V| + 1 (siklomatik son)</dd>
+    <dt>Barglar (deg = 1)</dt><dd>${G.labels.filter((_, v) => deg[v] === 1).join(", ") || "—"}</dd>
+    <dt>Daraxt diametri</dt><dd>${diam} ta qirra</dd>
+    <dt>Kruskal = Prim</dt><dd>${fmt(r.wK)} = ${fmt(r.wP)} ${r.wK === r.wP ? '<span class="ck">✓</span>' : ""}</dd>
+    <dt>Ostov daraxtlar soni</dt><dd>τ(G) = ${big(r.tau)}</dd>`;
+  const order = G.edges.map((e, j) => j).sort((a, b) => G.edges[a].w - G.edges[b].w), inT = new Set(r.steps.filter(s => s.ok).map(s => s.j)), rej = new Set(r.steps.filter(s => !s.ok).map(s => s.j));
+  $("table").innerHTML = `<thead><tr><th class="l">Qirra</th><th>Vazn</th><th class="l">Holat</th><th class="l">Grafik</th></tr></thead><tbody>` +
+    order.map(j => { const e = G.edges[j], mx = Math.max(...G.edges.map(x => x.w)); return `<tr class="${inT.has(j) ? "sel" : ""}"><td class="l">${esc(G.labels[e.u])}–${esc(G.labels[e.v])}</td><td>${e.w}</td><td class="l">${inT.has(j) ? "daraxtda" : rej.has(j) ? "rad etildi (sikl)" : "ko'rilmadi"}</td><td class="l"><span class="mini" style="width:${e.w / mx * 120}px"></span></td></tr>`; }).join("") + "</tbody>";
+}
+
+const pl = player({ count: () => state.run ? state.run.steps.length : 0, step: frame, speed: () => 960 - +$("speed").value, onState: p => $("playBtn").textContent = p ? "⏸ Pauza" : "▶ Qurish" });
+$("playBtn").addEventListener("click", () => pl.play());
+$("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
+$("prevBtn").addEventListener("click", () => pl.prev());
+$("resetBtn").addEventListener("click", () => pl.reset());
+
+load("Shaharlar");
+}
+</script>
+</body>
+</html>

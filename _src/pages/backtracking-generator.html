@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>Backtracking Laboratoriyasi</title>
+<meta name="claude:search" content="Kombinatorik obyektlarni backtracking (orqaga qaytish) bilan yaratish vizualizatori. O'rinlashtirish, o'rin almashtirish va guruhlash, takroriy va takrorsiz holatlar uchun rekursiya daraxti qadamma-qadam animatsiya qilinadi, savat, natijalar ro'yxati va kod qatorlari ko'rsatiladi.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#2d6a4f, #74c69d); --accent-soft: light-dark(#dcefe4, #1b3a2b); --bar: light-dark(#a8d5ba, #2f5e45); }
+svg.tree { display: block; height: auto; }
+svg.tree line { stroke: var(--line); stroke-width: 1.5; }
+svg.tree line.on { stroke: var(--accent); stroke-width: 2.5; }
+svg.tree line.cur { stroke: var(--hl); stroke-width: 3.5; }
+svg.tree circle { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+svg.tree .v circle { stroke: var(--accent); fill: var(--accent-soft); }
+svg.tree .o circle { fill: var(--accent); stroke: var(--accent); }
+svg.tree .cur circle { fill: var(--hl); stroke: var(--hl); }
+svg.tree text { font: 600 11px var(--f-mono); fill: var(--muted); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+svg.tree .v text, svg.tree .o text { fill: var(--ink); }
+svg.tree .o text, svg.tree .cur text { fill: var(--panel); }
+svg.tree .lbl { font: 10px var(--f-mono); fill: var(--muted); }
+.outs { display: flex; flex-wrap: wrap; gap: 5px; max-height: 150px; overflow: auto; }
+.outs span { font: 12px var(--f-mono); padding: 2px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); }
+.outs span.new { background: var(--hl); color: var(--panel); }
+pre.code .ln { display: block; padding: 0 4px; border-radius: 3px; }
+pre.code .ln.on { background: var(--hl-soft); box-shadow: inset 3px 0 0 var(--hl); }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.modes button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 7px 8px; cursor: pointer; text-align: left; font: 13px var(--f-body); min-height: 44px; }
+.modes button b { font: 600 14px var(--f-display); font-style: italic; display: block; }
+.modes button.on { border-color: var(--accent); background: var(--accent-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Kombinatorik algoritmlar · 6-mavzu · DFS va Backtracking</div>
+  <h1>Backtracking laboratoriyasi: kompyuter barcha kombinatsiyalarni qanday yaratadi?</h1>
+  <p class="lede">Formula faqat "nechta?" degan savolga javob beradi. Ularni ekranga chiqarish uchun algoritm kerak: element savatga solinadi,
+  chuqurlikka boriladi, natija olingach oxirgi element olib tashlanadi va keyingi variant sinaladi. Rekursiya daraxtini qadamma-qadam kuzating va
+  yaratilgan obyektlar sonini formula bilan solishtiring.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field"><span class="lbl">Masala turi</span><div class="modes" id="modes"></div></div>
+    <div class="field">
+      <label for="elems">Elementlar</label>
+      <input type="text" id="elems" class="mono" value="A, B, C, D">
+      <div class="err" id="err"></div>
+    </div>
+    <div class="field" id="kField">
+      <label for="kNum">Tanlanadiganlar soni (k)</label>
+      <div class="row"><input type="number" id="kNum" min="1" max="6" value="2"><input type="range" id="kRange" min="1" max="6" value="2" aria-label="k"></div>
+    </div>
+    <div class="field">
+      <label for="speed">Animatsiya tezligi</label>
+      <input type="range" id="speed" min="40" max="900" value="420" style="width:100%" aria-label="Tezlik">
+    </div>
+    <div class="btns">
+      <button class="btn ghost" id="resetBtn">⟲ Boshiga</button>
+      <button class="btn ghost" id="prevBtn">← Qadam</button>
+      <button class="btn ghost" id="nextBtn">Qadam →</button>
+    </div>
+    <button class="btn acc" id="playBtn" style="margin-top:8px">▶ Ishga tushirish</button>
+    <button class="btn ghost" id="endBtn" style="margin-top:8px">Oxirigacha ⇥</button>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kOut">—</div><div class="l">Yaratilgan obyektlar</div></div>
+      <div class="card kpi"><div class="v" id="kFor">—</div><div class="l" id="kForL">Formula</div></div>
+      <div class="card kpi"><div class="v" id="kCalls">—</div><div class="l">Rekursiv chaqiruvlar</div></div>
+      <div class="card kpi"><div class="v" id="kSkip">—</div><div class="l">Kesilgan shoxlar (tekshirib o'tkazilgan)</div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h2 id="treeTitle">Rekursiya daraxti</h2>
+      <div class="chart-wrap"><svg class="tree" id="tree" role="img" aria-label="Rekursiya daraxti"></svg></div>
+      <div class="legend"><span style="--c:var(--hl)">Joriy tugun</span><span style="--c:var(--accent-soft)">Ko'rilgan</span><span style="--c:var(--accent)">Natija (barg)</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Savat (joriy yo'l) va hodisalar</h2>
+    <div class="tape" id="path"></div>
+    <p class="note" id="evNote" style="margin-bottom:10px"></p>
+    <ol class="log" id="log"></ol>
+  </div>
+  <div class="card">
+    <h2>Kod: joriy qator belgilangan</h2>
+    <pre class="code" id="code"></pre>
+    <p class="note" id="codeNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2 id="outTitle">Natijalar</h2>
+    <div class="outs" id="outs"></div>
+  </div>
+  <div class="card">
+    <h2>Olti masala: bir xil n va k uchun</h2>
+    <table class="steps" id="cmp"></table>
+    <p class="note">Takrorlanmas masalalarda <b>used[]</b> massivi, guruhlashda <b>start</b> indeksi (faqat o'ngga qarab tanlash),
+    takroriy o'rin almashtirishda <b>chastota xaritasi</b> ishlatiladi. Algoritm skeleti hammasida bir xil.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2 id="listTitle">Barcha natijalar jadvali</h2>
+  <div class="tbl-wrap"><table class="dist" id="list"></table></div>
+</section>
+
+<footer>Backtracking laboratoriyasi · kombinatorik generatorlar · 6-mavzu: O'rinlashtirish, o'rin almashtirish va guruhlash algoritmlari</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const MODES = [
+  { id: "A", t: "Aⁿₖ", d: "O'rinlashtirish", k: true, ord: true, rep: false },
+  { id: "Ab", t: "Āⁿₖ = nᵏ", d: "Takroriy o'rinlashtirish", k: true, ord: true, rep: true },
+  { id: "P", t: "Pₙ = n!", d: "O'rin almashtirish", k: false, ord: true, rep: false },
+  { id: "Pb", t: "P̄ₙ(n₁,…)", d: "Takroriy o'rin alm.", k: false, ord: true, rep: "multi" },
+  { id: "C", t: "Cⁿₖ", d: "Guruhlash", k: true, ord: false, rep: false },
+  { id: "Cb", t: "C̄ⁿₖ", d: "Takroriy guruhlash", k: true, ord: false, rep: true }
+];
+const state = { mode: "A", els: [], k: 2, tree: null };
+const mode = () => MODES.find(m => m.id === state.mode);
+
+$("modes").innerHTML = MODES.map(m => `<button data-m="${m.id}"><b>${m.t}</b>${m.d}</button>`).join("");
+$("modes").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.mode = b.dataset.m;
+  if (state.mode === "Pb" && new Set(parseEls()).size === parseEls().length) $("elems").value = "A, A, B, C";
+  build();
+});
+const parseEls = () => $("elems").value.split(/[,\s]+/).filter(Boolean).slice(0, 8);
+$("elems").addEventListener("input", build);
+$("kNum").addEventListener("input", e => { const v = +e.target.value; if (v >= 1 && v <= 6) { state.k = v; build(); } });
+$("kRange").addEventListener("input", e => { state.k = +e.target.value; build(); });
+
+/* ---------- Daraxt va hodisalarni qurish ---------- */
+function makeTree() {
+  const m = mode(), E = state.els, n = E.length;
+  const k = m.k ? state.k : n;
+  const nodes = [{ id: 0, p: -1, path: [], depth: 0, label: "∅", kids: [] }], ev = [];
+  let skips = 0, outs = 0;
+  const LIM = 4000;
+  const used = new Array(n).fill(false);
+  const cnt = {}; E.forEach(x => cnt[x] = (cnt[x] || 0) + 1); const keys = Object.keys(cnt).sort();
+  function rec(id, start) {
+    if (nodes.length > LIM) return;
+    const nd = nodes[id];
+    ev.push({ t: "enter", id, line: 1 });
+    if (nd.path.length === k) { outs++; nd.out = outs; ev.push({ t: "out", id, line: 2 }); return; }
+    const opts = [];
+    if (m.rep === "multi") keys.forEach(x => { if (cnt[x] > 0) opts.push({ x, take: () => cnt[x]--, put: () => cnt[x]++ }); else { skips++; ev.push({ t: "skip", id, line: 4, x }); } });
+    else for (let i = m.ord ? 0 : start; i < n; i++) {
+      if (!m.rep && m.ord && used[i]) { skips++; ev.push({ t: "skip", id, line: 4, x: E[i] }); continue; }
+      opts.push({ x: E[i], i, take: () => used[i] = true, put: () => used[i] = false });
+    }
+    for (const o of opts) {
+      const cid = nodes.length;
+      nodes.push({ id: cid, p: id, path: [...nd.path, o.x], depth: nd.depth + 1, label: o.x, kids: [] });
+      nd.kids.push(cid);
+      if (!m.rep) o.take(); if (m.rep === "multi") o.take();
+      ev.push({ t: "push", id: cid, line: 5 });
+      rec(cid, m.ord ? 0 : (m.rep ? o.i : o.i + 1));
+      if (!m.rep) o.put(); if (m.rep === "multi") o.put();
+      ev.push({ t: "pop", id: cid, line: 7, back: id });
+      if (nodes.length > LIM) return;
+    }
+  }
+  rec(0, 0);
+  return { nodes, ev, skips, outs, k, truncated: nodes.length > LIM };
+}
+function formula() {
+  const m = mode(), E = state.els, n = E.length, k = m.k ? state.k : n;
+  const cnt = {}; E.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
+  switch (m.id) {
+    case "A": return [k <= n ? factB(n) / factB(n - k) : 0n, `A(${n},${k}) = ${n}!/(${n}−${k})!`];
+    case "Ab": return [BigInt(n) ** BigInt(k), `${n}${sup(k)}`];
+    case "P": return [factB(n), `${n}!`];
+    case "Pb": return [Object.values(cnt).reduce((r, c) => r / factB(c), factB(n)), `${n}!/(${Object.values(cnt).map(c => c + "!").join("·")})`];
+    case "C": return [binomB(n, k), `C(${n},${k})`];
+    case "Cb": return [binomB(n + k - 1, k), `C(${n + k - 1},${k})`];
+  }
+}
+
+const CODE = {
+  ord: [`<span class="k">def</span> gen(path):`, `    <span class="k">if</span> len(path) == k:`, `        print(path); <span class="k">return</span>          <span class="c"># natija</span>`, `    <span class="k">for</span> i <span class="k">in</span> range(n):`, `        <span class="k">if</span> used[i]: <span class="k">continue</span>       <span class="c"># REPEAT bo'lsa bu qator yo'q</span>`, `        path.append(E[i]); used[i] = True`, `        gen(path)                      <span class="c"># chuqurlikka</span>`, `        path.pop(); used[i] = False     <span class="c"># backtrack</span>`],
+  comb: [`<span class="k">def</span> gen(path, start):`, `    <span class="k">if</span> len(path) == k:`, `        print(path); <span class="k">return</span>`, `    <span class="k">for</span> i <span class="k">in</span> range(start, n):     <span class="c"># faqat o'ngga</span>`, `        <span class="c"># chapdagilar ko'rilmaydi → tartib takrorlanmaydi</span>`, `        path.append(E[i])`, `        gen(path, i + 1)   <span class="c"># takroriyda: gen(path, i)</span>`, `        path.pop()`],
+  multi: [`<span class="k">def</span> gen(path):`, `    <span class="k">if</span> len(path) == n:`, `        print(path); <span class="k">return</span>`, `    <span class="k">for</span> x <span class="k">in</span> sorted(cnt):        <span class="c"># noyob elementlar</span>`, `        <span class="k">if</span> cnt[x] == 0: <span class="k">continue</span>`, `        path.append(x); cnt[x] -= 1`, `        gen(path)`, `        path.pop(); cnt[x] += 1          <span class="c"># backtrack</span>`]
+};
+const codeKey = () => mode().rep === "multi" ? "multi" : mode().ord ? "ord" : "comb";
+
+/* ---------- Chizish ---------- */
+let layout = null;
+function doLayout() {
+  const { nodes, k } = state.tree;
+  let leaf = 0; const X = new Array(nodes.length);
+  (function place(id) { const nd = nodes[id]; if (!nd.kids.length) { X[id] = leaf++; return; } nd.kids.forEach(place); X[id] = (X[nd.kids[0]] + X[nd.kids[nd.kids.length - 1]]) / 2; })(0);
+  const sp = Math.max(22, Math.min(60, 740 / Math.max(1, leaf))), W = Math.max(760, leaf * sp + 40), lh = 64, H = (k + 1) * lh + 10;
+  layout = { X: X.map(x => 20 + sp / 2 + x * sp + (W - 40 - leaf * sp) / 2), Y: nodes.map(n => 24 + n.depth * lh), W, H, leaf };
+}
+function draw(i) {
+  const { nodes, ev } = state.tree, { X, Y, W, H } = layout;
+  const seen = new Set([0]), outSet = new Set(); let cur = 0;
+  for (let j = 0; j < i; j++) { const e = ev[j]; if (e.t === "push" || e.t === "enter") { seen.add(e.id); cur = e.id; } if (e.t === "out") outSet.add(e.id); if (e.t === "pop") cur = e.back; if (e.t === "skip") cur = e.id; }
+  const onPath = new Set(); for (let c = cur; c >= 0; c = nodes[c].p) onPath.add(c);
+  const dense = nodes.length > 400;
+  let g = "";
+  nodes.forEach(nd => { if (nd.p >= 0) g += `<line class="${onPath.has(nd.id) ? "cur" : seen.has(nd.id) ? "on" : ""}" x1="${X[nd.p]}" y1="${Y[nd.p]}" x2="${X[nd.id]}" y2="${Y[nd.id]}"/>`; });
+  nodes.forEach(nd => {
+    const cls = nd.id === cur ? "cur" : outSet.has(nd.id) ? "o" : seen.has(nd.id) ? "v" : "";
+    const r = dense ? 6 : 11;
+    g += `<g class="${cls}"><circle cx="${X[nd.id]}" cy="${Y[nd.id]}" r="${r}"/>${dense ? "" : `<text x="${X[nd.id]}" y="${Y[nd.id]}">${esc(nd.label)}</text>`}</g>`;
+    if (nd.out && outSet.has(nd.id) && !dense && layout.leaf <= 40) g += `<text class="lbl" x="${X[nd.id]}" y="${Y[nd.id] + 22}">${esc(nd.path.join(""))}</text>`;
+  });
+  const svg = $("tree");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = W > 760 ? W + "px" : "100%";
+  svg.innerHTML = g;
+
+  // Savat, log, natijalar
+  const path = nodes[cur].path;
+  $("path").innerHTML = path.length ? path.map((x, j) => `<span class="${j === path.length - 1 ? "hl" : ""}">${esc(x)}</span>`).join("") : `<span class="empty">savat bo'sh</span>`;
+  const e = ev[i - 1];
+  const desc = !e ? "Boshlang'ich holat: savat bo'sh, gen([]) chaqiriladi." :
+    e.t === "enter" ? `gen([${nodes[e.id].path.join(", ")}]) chaqirildi — chuqurlik ${nodes[e.id].depth}.` :
+    e.t === "out" ? `Savatda ${state.tree.k} ta element: natija № ${nodes[e.id].out} = ${nodes[e.id].path.join("")}. Orqaga qaytamiz.` :
+    e.t === "push" ? `«${nodes[e.id].label}» savatga solindi.` :
+    e.t === "pop" ? `Backtrack: «${nodes[e.id].label}» savatdan olindi, keyingi variant sinaladi.` :
+    `«${e.x}» o'tkazib yuborildi (allaqachon ishlatilgan yoki qolmagan).`;
+  $("evNote").textContent = desc;
+  const from = Math.max(0, i - 14);
+  $("log").innerHTML = ev.slice(from, i).map((x, j) => {
+    const nd = nodes[x.id], s = x.t === "enter" ? `→ gen(${nd.path.join("") || "∅"})` : x.t === "out" ? `★ natija ${nd.path.join("")}` : x.t === "push" ? `+ ${nd.label}` : x.t === "pop" ? `− ${nd.label}` : `× ${x.x} o'tkazildi`;
+    return `<li class="${from + j === i - 1 ? "cur" : ""}">${from + j + 1}. ${esc(s)}</li>`;
+  }).join("") || "<li>—</li>";
+  $("log").scrollTop = 1e6;
+  const outsNow = nodes.filter(nd => outSet.has(nd.id)).sort((a, b) => a.out - b.out);
+  $("outs").innerHTML = outsNow.map((nd, j) => `<span class="${e && e.t === "out" && e.id === nd.id ? "new" : ""}">${esc(nd.path.join(""))}</span>`).join("") || `<span style="background:transparent;color:var(--muted)">hali yo'q</span>`;
+  $("outTitle").textContent = `Natijalar · ${outsNow.length} / ${state.tree.outs}`;
+  $("kOut").textContent = fmt(outsNow.length);
+  const callsNow = ev.slice(0, i).filter(x => x.t === "enter").length, skNow = ev.slice(0, i).filter(x => x.t === "skip").length;
+  $("kCalls").textContent = `${fmt(callsNow)} / ${fmt(state.tree.nodes.length)}`;
+  $("kSkip").textContent = fmt(skNow);
+  $("code").innerHTML = CODE[codeKey()].map((l, j) => `<span class="ln ${e && e.line === j + 1 ? "on" : ""}">${l}</span>`).join("");
+  $("treeTitle").textContent = `Rekursiya daraxti · qadam ${i} / ${ev.length}${state.tree.truncated ? " · daraxt qisqartirildi" : ""}`;
+}
+
+const pl = player({ count: () => state.tree.ev.length, step: draw, speed: () => 960 - +$("speed").value, onState: p => $("playBtn").textContent = p ? "⏸ Pauza" : "▶ Ishga tushirish" });
+$("playBtn").addEventListener("click", () => pl.play());
+$("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
+$("prevBtn").addEventListener("click", () => pl.prev());
+$("resetBtn").addEventListener("click", () => pl.reset());
+$("endBtn").addEventListener("click", () => { pl.stop(); pl.set(state.tree.ev.length); });
+$("speed").addEventListener("input", () => { if (pl.playing) { pl.stop(); pl.play(); } });
+
+function build() {
+  pl.stop();
+  const m = mode();
+  let els = parseEls();
+  if (m.rep !== "multi") els = [...new Set(els)];
+  if (!els.length) { $("err").textContent = "Kamida bitta element kiriting"; return; }
+  $("err").textContent = m.rep !== "multi" && els.length < parseEls().length ? "Takrorlangan elementlar olib tashlandi (bu masalada elementlar har xil)" : "";
+  state.els = els;
+  const maxK = m.rep ? 6 : els.length;
+  state.k = Math.max(1, Math.min(state.k, maxK, 6));
+  $("kNum").max = $("kRange").max = Math.min(6, maxK); $("kNum").value = $("kRange").value = state.k;
+  $("kField").style.display = m.k ? "" : "none";
+  document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === state.mode));
+
+  state.tree = makeTree(); doLayout();
+  const [F, ftxt] = formula();
+  $("kFor").textContent = big(F); $("kForL").textContent = `Formula: ${ftxt}`;
+  const k = m.k ? state.k : els.length;
+  $("codeNote").innerHTML = m.rep === "multi" ? `Takrorlanuvchi elementlar uchun <b>used[]</b> yetarli emas: "A, A" ni ikki xil deb hisoblab, bir xil natijani ikki marta chiqaradi. Chastota xaritasi faqat noyob elementlarni aylanadi.`
+    : !m.ord ? `Guruhlashda tartib muhim emas: {A,B} va {B,A} bitta. Shuning uchun har safar faqat oxirgi tanlangan elementdan o'ngdagilar ko'riladi. Takroriy guruhlashda start = i (o'zi ham qayta olinishi mumkin).`
+    : m.rep ? `Takroriy o'rinlashtirishda used[] massivi umuman kerak emas: har bir o'ringa barcha n element qo'yiladi, daraxtning har bir tugunida n ta shox bor → n${sup(k)} ta barg.`
+    : `Takrorlanmas holatda used[] massivi savatdagi elementni qayta tanlashga yo'l qo'ymaydi; bunday shoxlar "kesilgan" hisoblanadi.`;
+
+  // Olti masala
+  const n = els.length, uniq = [...new Set(els)].length, cnt = {}; els.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
+  const rows = [["Aⁿₖ", "ha", "yo'q", k <= uniq ? factB(uniq) / factB(uniq - k) : 0n], ["nᵏ", "ha", "ha", BigInt(uniq) ** BigInt(k)], ["n!", "ha", "yo'q", factB(uniq)],
+    ["P̄", "ha", "chastota", Object.values(cnt).reduce((r, c) => r / factB(c), factB(n))], ["Cⁿₖ", "yo'q", "yo'q", binomB(uniq, k)], ["C̄ⁿₖ", "yo'q", "ha", binomB(uniq + k - 1, k)]];
+  $("cmp").innerHTML = `<tr><th>Masala</th><th>Tartib</th><th>Takror</th><th style="text-align:right">Soni (n=${uniq}, k=${k})</th></tr>` +
+    rows.map((r, j) => `<tr class="${MODES[j].id === state.mode ? "cur" : ""}"><td class="mono">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="n">${big(r[3])}</td></tr>`).join("");
+
+  // Jadval
+  const leaves = state.tree.nodes.filter(nd => nd.out).sort((a, b) => a.out - b.out);
+  $("list").innerHTML = `<thead><tr><th class="l">#</th><th class="l">Natija</th><th class="l">Yo'l (daraxtda)</th><th>Chuqurlik</th></tr></thead><tbody>` +
+    leaves.slice(0, 3000).map(nd => `<tr><td class="l">${nd.out}</td><td class="l">${esc(nd.path.join(""))}</td><td class="l">∅ → ${esc(nd.path.join(" → "))}</td><td>${nd.depth}</td></tr>`).join("") + "</tbody>";
+  $("listTitle").textContent = `Barcha natijalar jadvali · ${fmt(state.tree.outs)} ta${state.tree.truncated ? " (daraxt 4 000 tugunda to'xtatildi)" : ""}`;
+  pl.set(Math.round(state.tree.ev.length * .35));
+}
+
+build();
+}
+</script>
+</body>
+</html>

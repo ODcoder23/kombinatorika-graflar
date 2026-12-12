@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>Deykstra Laboratoriyasi</title>
+<meta name="claude:search" content="Deykstra algoritmi laboratoriyasi: vaznli graf tahrirlanadi, manba va manzil tanlanadi, 'bulut' qadamma-qadam o'sadi va har bir relaksatsiya ko'rsatiladi. Ma'ruzadagidek Deykstra jadvali, ustuvor navbat, eng qisqa yo'llar daraxti hamda manfiy qirrada Bellman-Ford bilan solishtirish beriladi.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#0b7a75, #5fd0c9); --accent-soft: light-dark(#d7efed, #163a38); --bar: light-dark(#9fd3cf, #2a605c); --hl: light-dark(#d1495b, #f58b98); --hl-soft: light-dark(#f8dfe2, #42242a); }
+table.dj { width: 100%; border-collapse: collapse; font: 13.5px var(--f-mono); font-variant-numeric: tabular-nums; }
+table.dj th, table.dj td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+table.dj th { font: 500 12px var(--f-body); color: var(--muted); }
+table.dj td.fin { font-weight: 700; color: var(--accent); }
+table.dj td.imp { color: var(--hl); font-weight: 600; }
+table.dj td.l { text-align: left; }
+table.dj tr.cur td { background: var(--hl-soft); }
+table.dj tr.fut td { opacity: .3; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.ck { color: var(--ok); font-weight: 600; } .no { color: var(--hl); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Eng qisqa yo'llar · 14-mavzu · Deykstra algoritmi</div>
+  <h1>Deykstra laboratoriyasi: vaznli xaritada eng arzon marshrut qanday topiladi?</h1>
+  <p class="lede">BFS qirralar sonini kamaytiradi, real yo'llarda esa uzunlik, vaqt yoki narx muhim. Deykstra "bulut"ni o'stiradi: har qadamda bulutdan tashqaridagi
+  eng kichik d[v] li tugun olinadi va uning qo'shnilari <b>relaksatsiya</b> qilinadi: d[v] = min(d[v], d[u] + w(u, v)). Barcha vaznlar manfiy bo'lmasa, olingan qiymat yakuniy.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field"><span class="lbl">Tayyor graflar</span><div class="presets" id="presets"></div></div>
+    <div class="field"><span class="lbl">Manba → manzil</span><div class="row"><select id="src" style="width:100px"></select><span>→</span><select id="dst" style="width:100px"></select></div></div>
+    <label class="check"><input type="checkbox" id="dir"> Yo'naltirilgan (bir tomonlama ko'chalar)</label>
+    <div class="field" style="margin-top:10px">
+      <label for="wNum">Yangi qirra vazni</label>
+      <div class="row"><input type="number" id="wNum" min="-20" max="99" value="5"><span class="hint" style="margin:0">Qirrani bosing — vazni o'zgaradi</span></div>
+    </div>
+    <div class="field"><label for="speed">Tezlik</label><input type="range" id="speed" min="60" max="920" value="520" style="width:100%" aria-label="Tezlik"></div>
+    <div class="btns"><button class="btn ghost" id="resetBtn">⟲</button><button class="btn ghost" id="prevBtn">←</button><button class="btn ghost" id="nextBtn">→</button><button class="btn acc" id="playBtn">▶ Ishga tushirish</button></div>
+    <p class="note" id="evNote"></p>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kD">—</div><div class="l" id="kDL">d(s, t)</div></div>
+      <div class="card kpi"><div class="v" id="kPath">—</div><div class="l">Eng qisqa yo'l</div></div>
+      <div class="card kpi"><div class="v" id="kRel">—</div><div class="l">Relaksatsiyalar · yaxshilangan</div></div>
+      <div class="card kpi"><div class="v" id="kCloud">—</div><div class="l">Bulutdagi tugunlar</div></div>
+    </div>
+    <div class="verify" id="verify"></div>
+    <div class="card" style="margin-top:18px">
+      <div class="gmodes">
+        <div class="seg" id="modeSeg"><button data-m="edit" class="on">Chizish</button><button data-m="del">O'chirish</button></div>
+        <button class="btn ghost" id="clearBtn" style="width:auto;min-height:36px;padding:6px 12px">Tozalash</button>
+        <span class="hint" id="gInfo" style="margin:0"></span>
+      </div>
+      <svg class="graph" id="graph" role="img" aria-label="Vaznli graf"></svg>
+      <div class="legend"><span style="--c:var(--accent)">Bulut (yakuniy masofa)</span><span style="--c:var(--hl)">Joriy tugun / relaksatsiya</span><span style="--c:var(--accent-soft)">Taxminiy d[v] berilgan</span><span style="--c:var(--panel)">Tugun yonidagi son — d[v]</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="card">
+  <h2 id="tblTitle">Deykstra jadvali</h2>
+  <div class="tbl-wrap" style="max-height:none"><table class="dj" id="dj"></table></div>
+  <p class="note">Har satrda qalin son — bulutga kirgan uchning yakuniy masofasi (keyingi satrlarda bu ustun bo'sh). Rangli son — shu qadamda relaksatsiya natijasida yaxshilangan qiymat.</p>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Ustuvor navbat (min-heap)</h2>
+    <div class="tape" id="pq"></div>
+    <pre class="code" style="margin-top:12px"><span class="k">import</span> heapq
+<span class="k">def</span> dijkstra(adj, s):
+    d = {v: float(<span class="k">'inf'</span>) <span class="k">for</span> v <span class="k">in</span> adj}; d[s] = 0
+    pq, done = [(0, s)], set()
+    <span class="k">while</span> pq:
+        du, u = heapq.heappop(pq)       <span class="c"># eng kichik d</span>
+        <span class="k">if</span> u <span class="k">in</span> done: <span class="k">continue</span>
+        done.add(u)                     <span class="c"># bulutga</span>
+        <span class="k">for</span> v, w <span class="k">in</span> adj[u]:
+            <span class="k">if</span> du + w &lt; d[v]:             <span class="c"># relaksatsiya</span>
+                d[v] = du + w; heapq.heappush(pq, (d[v], v))
+    <span class="k">return</span> d</pre>
+  </div>
+  <div class="card">
+    <h2>BFS, Deykstra va Bellman–Ford</h2>
+    <table class="steps" id="cmp"></table>
+    <p class="note" id="cmpNote"></p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Barcha tugunlarga eng qisqa yo'llar</h2>
+  <div class="tbl-wrap"><table class="dist" id="table"></table></div>
+</section>
+
+<footer>Deykstra laboratoriyasi · relaksatsiya, ustuvor navbat, eng qisqa yo'llar daraxti · 14-mavzu: Deykstra algoritmi</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const W = 760, H = 400, INF = Infinity;
+const Ew = a => a.map(([u, v, w]) => ({ u, v, w }));
+const PRESETS = {
+  "Ma'ruza misoli": { pos: [[70, 200], [260, 80], [260, 320], [470, 80], [470, 320], [680, 200]], labels: ["s", "a", "b", "c", "d", "t"], dir: true, s: 0, t: 5,
+    edges: Ew([[0, 1, 4], [0, 2, 2], [2, 1, 1], [1, 3, 5], [2, 3, 8], [2, 4, 10], [3, 4, 2], [3, 5, 6], [4, 5, 2]]) },
+  "Shahar xaritasi": { pos: [[70, 90], [250, 60], [430, 90], [640, 70], [120, 260], [320, 220], [520, 250], [700, 280], [380, 360]], labels: ["Uy", "B", "C", "D", "E", "F", "G", "Ish", "H"], s: 0, t: 7,
+    edges: Ew([[0, 1, 7], [0, 4, 4], [1, 2, 6], [1, 5, 3], [2, 3, 5], [2, 6, 4], [3, 7, 3], [4, 5, 5], [4, 8, 9], [5, 6, 6], [5, 8, 4], [6, 7, 7], [8, 6, 3], [2, 5, 2]]) },
+  "Manfiy qirra": { pos: [[120, 200], [380, 80], [380, 320], [640, 200]], labels: ["s", "a", "b", "t"], dir: true, s: 0, t: 3,
+    edges: Ew([[0, 1, 2], [0, 2, 5], [2, 1, -4], [1, 3, 3]]) },
+  "Panjara": { pos: [0, 1, 2].flatMap(r => [0, 1, 2, 3].map(c => [130 + c * 165, 70 + r * 130])), s: 0, t: 11,
+    edges: Ew([[0, 1, 2], [1, 2, 9], [2, 3, 1], [4, 5, 3], [5, 6, 1], [6, 7, 2], [8, 9, 6], [9, 10, 1], [10, 11, 3], [0, 4, 1], [4, 8, 4], [1, 5, 7], [5, 9, 2], [2, 6, 3], [6, 10, 8], [3, 7, 5], [7, 11, 1]]) }
+};
+const state = { G: null, mode: "edit", s: 0, t: 5, preset: "Ma'ruza misoli", run: null };
+
+function load(name) {
+  const P = PRESETS[name]; state.preset = name;
+  state.G = { pos: P.pos.map(p => p.slice()), labels: P.labels || P.pos.map((_, i) => LET(i)), edges: P.edges.map(e => ({ ...e })), directed: !!P.dir };
+  $("dir").checked = !!P.dir; state.s = P.s; state.t = P.t; ed.clear(); compute();
+}
+$("presets").innerHTML = Object.keys(PRESETS).map(k => `<button data-p="${k}">${k}</button>`).join("");
+$("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (b) load(b.dataset.p); });
+$("dir").addEventListener("change", () => { state.G.directed = $("dir").checked; state.preset = null; compute(); });
+$("src").addEventListener("change", e => { state.s = +e.target.value; compute(); });
+$("dst").addEventListener("change", e => { state.t = +e.target.value; compute(true); });
+$("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.m; document.querySelectorAll("#modeSeg button").forEach(x => x.classList.toggle("on", x === b)); ed.clear(); pl.set(pl.i); });
+$("clearBtn").addEventListener("click", () => { state.G = { pos: [], labels: [], edges: [], directed: $("dir").checked }; state.preset = null; compute(); });
+const wIn = () => Math.max(-20, Math.min(99, Math.round(+$("wNum").value || 0)));
+const ed = graphEditor($("graph"), { G: () => state.G, redraw: () => pl.set(pl.i), changed: () => { state.preset = null; compute(); }, mode: () => state.mode, label: i => LET(i), relabel: false, maxN: 16, weight: wIn,
+  edgeClick: j => { state.G.edges[j].w = wIn(); state.preset = null; compute(); } });
+
+function dijkstra(G, s) {
+  const n = G.pos.length, d = new Array(n).fill(INF), par = new Array(n).fill(-1), done = new Array(n).fill(false), ev = [], A = adjList(G);
+  if (!n) return { ev, d, par };
+  d[s] = 0;
+  for (let it = 0; it < n; it++) {
+    let u = -1; for (let v = 0; v < n; v++) if (!done[v] && d[v] < INF && (u < 0 || d[v] < d[u])) u = v;
+    if (u < 0) break;
+    done[u] = true; ev.push({ t: "pick", u, du: d[u] });
+    for (const { v, w, j } of A[u]) {
+      if (done[v]) { ev.push({ t: "relax", u, v, j, old: d[v], nw: d[v], imp: false, skip: true }); continue; }
+      const old = d[v], cand = d[u] + w, imp = cand < old;
+      if (imp) { d[v] = cand; par[v] = u; }
+      ev.push({ t: "relax", u, v, j, old, nw: d[v], cand, imp });
+    }
+  }
+  return { ev, d, par };
+}
+function bellman(G, s) {
+  const n = G.pos.length, d = new Array(n).fill(INF); if (!n) return { d, neg: false }; d[s] = 0;
+  const E = G.directed ? G.edges : G.edges.flatMap(e => [e, { u: e.v, v: e.u, w: e.w }]);
+  for (let k = 0; k < n - 1; k++) E.forEach(e => { if (d[e.u] + e.w < d[e.v]) d[e.v] = d[e.u] + e.w; });
+  const neg = E.some(e => d[e.u] + e.w < d[e.v]);
+  return { d, neg };
+}
+function bfsHops(G, s, t) { const A = adjList(G), d = G.pos.map(() => -1), par = G.pos.map(() => -1), q = [s]; if (!G.pos.length) return { hops: -1, cost: INF }; d[s] = 0; while (q.length) { const u = q.shift(); A[u].forEach(({ v }) => { if (d[v] < 0) { d[v] = d[u] + 1; par[v] = u; q.push(v); } }); } let cost = 0; if (d[t] >= 0) for (let c = t; par[c] >= 0; c = par[c]) { const p = par[c]; const e = A[p].find(x => x.v === c); cost += e.w; } return { hops: d[t], cost: d[t] >= 0 ? cost : INF }; }
+
+const show = x => x === INF ? "∞" : String(x);
+function pathTo(par, t, s) { const p = []; for (let c = t; c >= 0; c = par[c]) { p.unshift(c); if (c === s) break; } return p[0] === s ? p : []; }
+
+function compute(keep) {
+  const G = state.G, n = G.pos.length;
+  state.s = Math.min(state.s, Math.max(0, n - 1)); state.t = Math.min(state.t, Math.max(0, n - 1));
+  const opts = G.labels.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join("");
+  $("src").innerHTML = opts; $("dst").innerHTML = opts; $("src").value = state.s; $("dst").value = state.t;
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === state.preset));
+  const dj = dijkstra(G, state.s), bf = bellman(G, state.s), bh = bfsHops(G, state.s, state.t);
+  state.run = { ...dj, bf, bh };
+  const neg = G.edges.some(e => e.w < 0), same = dj.d.every((x, i) => x === bf.d[i]);
+  $("verify").innerHTML = `<span class="chip">Deykstra: d(${G.labels[state.s] || "?"}, ${G.labels[state.t] || "?"}) = ${show(dj.d[state.t])}</span>` +
+    `<span class="chip ${same ? "ok" : "bad"}">Bellman–Ford: ${show(bf.d[state.t])} ${same ? "✓ barcha masofalar mos" : "✗ farq bor!"}</span>` +
+    (neg ? `<span class="chip bad">Manfiy vaznli qirra bor — Deykstra kafolati yo'q</span>` : "");
+  // jadval sarlavhasi va qatorlari
+  const rows = []; let curD = G.pos.map((_, i) => i === state.s ? 0 : INF), fin = new Set();
+  rows.push({ pick: null, vals: curD.slice(), imp: new Set(), fin: new Set(), evIdx: 0 });
+  dj.ev.forEach((e, k) => {
+    if (e.t === "pick") { fin.add(e.u); rows.push({ pick: e.u, vals: null, imp: new Set(), fin: new Set(fin), evIdx: k + 1 }); }
+    else if (e.imp) { curD[e.v] = e.nw; rows[rows.length - 1].imp.add(e.v); }
+    if (rows[rows.length - 1].pick !== null) rows[rows.length - 1].vals = curD.slice();
+    rows[rows.length - 1].end = k + 1;
+  });
+  state.rows = rows;
+  // statik: taqqoslash va jadval
+  const path = pathTo(dj.par, state.t, state.s);
+  $("cmp").innerHTML = `<tr><th>Algoritm</th><th>Natija ${esc(G.labels[state.s] || "")}→${esc(G.labels[state.t] || "")}</th><th>Murakkablik</th></tr>
+    <tr><td>BFS (vaznni e'tiborsiz)</td><td class="mono">${bh.hops >= 0 ? `${bh.hops} qirra, narxi ${bh.cost}` : "—"}</td><td class="mono">O(n + m)</td></tr>
+    <tr><td>Deykstra</td><td class="mono">${show(dj.d[state.t])}${path.length ? ` (${path.length - 1} qirra)` : ""}</td><td class="mono">O((n + m) log n)</td></tr>
+    <tr><td>Bellman–Ford</td><td class="mono">${show(bf.d[state.t])}${bf.neg ? " · manfiy sikl!" : ""}</td><td class="mono">O(n · m)</td></tr>`;
+  $("cmpNote").innerHTML = neg ? `Manfiy qirra "bulutni aldaydi": tugun bulutga kirgach, keyinroq manfiy qirra orqali arzonroq yo'l topilishi mumkin, lekin Deykstra uni qayta ko'rmaydi. ${same ? "Bu grafda omad: natija baribir to'g'ri." : "Bu grafda xato aniq ko'rinadi — Bellman–Ford to'g'ri javobni beradi."}`
+    : `BFS eng kam qirrali yo'lni topadi (${bh.hops >= 0 ? bh.hops : "—"} qirra), lekin uning narxi ${bh.cost === INF ? "—" : bh.cost}; Deykstra ko'proq qirrali bo'lsa ham arzonroq yo'lni topadi: ${show(dj.d[state.t])}.`;
+  const reach = dj.d.filter(x => x < INF).length;
+  $("table").innerHTML = `<thead><tr><th class="l">Tugun</th><th>d[v]</th><th class="l">π[v]</th><th class="l">Yo'l</th><th>Bulutga kirish tartibi</th></tr></thead><tbody>` +
+    G.labels.map((l, v) => { const p = pathTo(dj.par, v, state.s), ord = dj.ev.filter(e => e.t === "pick").findIndex(e => e.u === v); return `<tr class="${v === state.t ? "sel" : ""}"><td class="l">${esc(l)}</td><td>${show(dj.d[v])}</td><td class="l">${dj.par[v] >= 0 ? esc(G.labels[dj.par[v]]) : "—"}</td><td class="l">${p.length ? p.map(x => esc(G.labels[x])).join(" → ") : v === state.s ? esc(l) : "yetib bo'lmaydi"}</td><td>${ord >= 0 ? ord + 1 : "—"}</td></tr>`; }).join("") + "</tbody>";
+  $("tblTitle").textContent = `Deykstra jadvali · manba ${G.labels[state.s] || "—"} · ${reach} ta tugunga yetib boriladi`;
+  pl.stop(); pl.set(keep ? dj.ev.length : Math.round(dj.ev.length * .5));
+}
+
+function frame(i) {
+  const G = state.G, r = state.run; if (!r) return;
+  const n = G.pos.length, d = G.pos.map((_, v) => v === state.s ? 0 : INF), par = new Array(n).fill(-1), done = new Set();
+  let cur = -1, last = null, rel = 0, imp = 0;
+  r.ev.slice(0, i).forEach(e => { if (e.t === "pick") { done.add(e.u); cur = e.u; } else { if (!e.skip) rel++; if (e.imp) { d[e.v] = e.nw; par[e.v] = e.u; imp++; } } last = e; });
+  const finished = i >= r.ev.length, path = finished ? pathTo(r.par, state.t, state.s) : [];
+  const pathE = new Set(); for (let k = 0; k + 1 < path.length; k++) { const a = path[k], b = path[k + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (!G.directed && e.u === b && e.v === a)); if (j >= 0) pathE.add(j); }
+  const treeE = new Set(); par.forEach((p, v) => { if (p >= 0 && done.has(v)) { const j = G.edges.findIndex(e => (e.u === p && e.v === v) || (!G.directed && e.u === v && e.v === p)); if (j >= 0) treeE.add(j); } });
+  drawGraph($("graph"), G, { W, H, weights: true,
+    nodeCls: v => (v === cur && !finished ? "hl" : done.has(v) ? "on" : d[v] < INF ? "soft" : "") + (v === ed.sel ? " sel" : ""),
+    edgeCls: j => (last && last.t === "relax" && last.j === j && !finished) || pathE.has(j) ? "hl" : treeE.has(j) ? "on" : "",
+    tag: v => show(d[v]), empty: "Bo'sh joyni bosib tugun qo'shing" });
+  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+  $("kD").textContent = finished ? show(r.d[state.t]) : done.has(state.t) ? show(d[state.t]) : `≤ ${show(d[state.t])}`;
+  $("kDL").textContent = `d(${G.labels[state.s] || "s"}, ${G.labels[state.t] || "t"})${finished || done.has(state.t) ? " — yakuniy" : " — hozircha"}`;
+  const fp = pathTo(r.par, state.t, state.s);
+  $("kPath").textContent = finished && fp.length ? fp.map(x => G.labels[x]).join("→") : "…";
+  $("kRel").textContent = `${rel} · ${imp}`;
+  $("kCloud").textContent = `${done.size} / ${n}`;
+  const e = last;
+  $("evNote").innerHTML = !e ? `Boshlanish: d[${G.labels[state.s]}] = 0, qolganlari ∞.` : e.t === "pick" ? `<b>${G.labels[e.u]}</b> bulutga kirdi: d = ${e.du} endi yakuniy.` :
+    e.skip ? `${G.labels[e.v]} allaqachon bulutda — o'tkazib yuborildi.` :
+    `Relaksatsiya ${G.labels[e.u]}→${G.labels[e.v]}: min(${show(e.old)}, ${show(e.cand - G.edges[e.j].w)} + ${G.edges[e.j].w}) = ${show(e.nw)}${e.imp ? " — <b>yaxshilandi</b>" : " — o'zgarmadi"}.`;
+  if (finished) $("evNote").innerHTML = `Tugadi: bulut ${done.size} ta tugunni qopladi. Ko'k qirralar — eng qisqa yo'llar daraxti, qizil — ${G.labels[state.t]} gacha yo'l.`;
+  // ustuvor navbat
+  const pq = G.pos.map((_, v) => v).filter(v => !done.has(v) && d[v] < INF).sort((a, b) => d[a] - d[b]);
+  $("pq").innerHTML = pq.length ? pq.map((v, k) => `<span class="${k === 0 ? "hl" : ""}">${esc(G.labels[v])}: ${d[v]}</span>`).join("") : `<span class="empty">bo'sh</span>`;
+  // Deykstra jadvali
+  const rows = state.rows;
+  $("dj").innerHTML = `<tr><th>Qadam</th><th>Bulutga</th>${G.labels.map(l => `<th>${esc(l)}</th>`).join("")}<th class="l">Bulut</th></tr>` +
+    rows.map((rw, k) => {
+      const active = rw.evIdx <= i, isCur = active && (k === rows.length - 1 || rows[k + 1].evIdx > i);
+      const prevFin = k > 0 ? rows[k - 1].fin : new Set();
+      return `<tr class="${isCur ? "cur" : active ? "" : "fut"}"><td>${k}</td><td>${rw.pick === null ? "—" : esc(G.labels[rw.pick])}</td>` +
+        G.pos.map((_, v) => prevFin.has(v) ? "<td></td>" : `<td class="${v === rw.pick ? "fin" : rw.imp.has(v) ? "imp" : ""}">${show(rw.vals ? rw.vals[v] : INF)}</td>`).join("") +
+        `<td class="l">{${[...rw.fin].map(v => G.labels[v]).join(", ")}}</td></tr>`;
+    }).join("") + `<tr><td>π[v]</td><td></td>${G.pos.map((_, v) => `<td>${r.par[v] >= 0 ? esc(G.labels[r.par[v]]) : "—"}</td>`).join("")}<td></td></tr>`;
+}
+const pl = player({ count: () => state.run ? state.run.ev.length : 0, step: frame, speed: () => 980 - +$("speed").value, onState: p => $("playBtn").textContent = p ? "⏸ Pauza" : "▶ Ishga tushirish" });
+$("playBtn").addEventListener("click", () => pl.play());
+$("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
+$("prevBtn").addEventListener("click", () => pl.prev());
+$("resetBtn").addEventListener("click", () => pl.reset());
+
+load("Ma'ruza misoli");
+}
+</script>
+</body>
+</html>

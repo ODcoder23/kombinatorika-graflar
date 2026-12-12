@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+<title>DFS Labirint Laboratoriyasi</title>
+<meta name="claude:search" content="Chuqurlikka qidirish (DFS) labirint laboratoriyasi: labirint tasodifiy DFS bilan quriladi va DFS bilan yechiladi. Stek, ko'rilgan va boshi berk kataklar animatsiyada ko'rinadi; DFS topgan yo'l BFS eng qisqa yo'li bilan, qo'shnilar tartibi va qo'shimcha sikllar ta'siri bilan solishtiriladi.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: light-dark(#f6f5f1, #12161b);
+  --panel: light-dark(#ffffff, #1a2027);
+  --ink: light-dark(#1d232b, #e6e9ed);
+  --muted: light-dark(#5f6b78, #95a1ae);
+  --line: light-dark(#e2dfd6, #2c343e);
+  --grid: light-dark(#ecebe5, #242b34);
+  --accent: light-dark(#2456a6, #7aa7ec);
+  --accent-soft: light-dark(#dfe8f6, #22324a);
+  --hl: light-dark(#c8572b, #f08a5d);
+  --hl-soft: light-dark(#f8e4da, #3d2a22);
+  --ok: light-dark(#2f7d4f, #6cc08f);
+  --ok-soft: light-dark(#dcefe3, #1f3529);
+  --bar: light-dark(#9db4d8, #3f5c86);
+  --shadow: 0 1px 2px rgba(20, 30, 40, .06), 0 4px 16px rgba(20, 30, 40, .05);
+  --f-display: "IBM Plex Serif", Georgia, serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
+}
+:root[data-theme="dark"] { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
+:root[data-theme="light"] { color-scheme: light; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; overflow-x: clip; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mono { font-family: var(--f-mono); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 26px; }
+.eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: clamp(26px, 4vw, 38px); margin: 6px 0 8px; line-height: 1.15; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 780px; margin: 0; }
+h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); min-width: 0; }
+.grid { display: grid; gap: 18px; }
+.top { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
+.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 860px) { .top, .two, .three { grid-template-columns: minmax(0, 1fr); } }
+section { margin-top: 18px; }
+
+/* Masala sharti */
+.problem { font-size: 15px; margin: 0 0 16px; padding: 12px 14px; background: var(--accent-soft); border-radius: 8px; }
+.problem b { color: var(--accent); }
+
+/* Boshqaruv */
+.field { margin-bottom: 18px; }
+.field > label, .field > .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+input[type=number], input[type=text], select, textarea {
+  font: 600 22px var(--f-mono); padding: 6px 8px; text-align: center; width: 90px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+input[type=text], textarea { font-size: 16px; width: 100%; text-align: left; }
+select { font-size: 15px; width: 100%; text-align: left; padding: 8px 10px; }
+textarea { font: 14px/1.5 var(--f-mono); resize: vertical; min-height: 80px; }
+input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.range-lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.err { color: var(--hl); font-size: 13px; min-height: 20px; margin-top: 4px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--ink); padding: 8px 6px; font: inherit; font-size: 14px; cursor: pointer; border-right: 1px solid var(--line); min-height: 38px; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--accent); color: var(--panel); font-weight: 600; }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.presets button {
+  border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 99px;
+  padding: 5px 12px; font: 13px var(--f-mono); cursor: pointer; min-height: 32px;
+}
+.presets button.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.btn {
+  width: 100%; border: 0; border-radius: 8px; padding: 11px 14px; font: 600 15px var(--f-body);
+  background: var(--ink); color: var(--panel); cursor: pointer; min-height: 42px;
+}
+.btn:hover { opacity: .9; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.acc { background: var(--accent); color: var(--panel); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btns .btn { width: auto; flex: 1; min-width: 96px; }
+
+/* KPI */
+.kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi { padding: 16px; }
+.kpi .v { font-family: var(--f-mono); font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.kpi .l { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.kpi.main { background: var(--hl-soft); border-color: transparent; }
+.kpi.main .v { color: var(--hl); }
+.verify { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.chip { font: 12px var(--f-mono); padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.chip.bad { background: var(--hl-soft); color: var(--hl); }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+
+/* Grafik */
+.chart-wrap { position: relative; overflow-x: auto; }
+svg.chart { width: 100%; min-width: 480px; height: auto; display: block; }
+svg.chart text { font-family: var(--f-mono); font-size: 11px; fill: var(--muted); }
+svg.chart .bar { fill: var(--bar); cursor: pointer; transition: fill .15s; }
+svg.chart .bar:hover { fill: var(--accent); }
+svg.chart .bar.sel { fill: var(--hl); }
+svg.chart .gl { stroke: var(--grid); }
+svg.chart .ax { stroke: var(--line); }
+svg.chart .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+svg.chart .ln2 { fill: none; stroke: var(--hl); stroke-width: 2; }
+svg.chart .dash { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .6; }
+svg.chart .area { fill: var(--accent); opacity: .08; }
+svg.chart .pt { fill: var(--hl); stroke: var(--panel); stroke-width: 2; }
+svg.chart .emp { fill: var(--ok); }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; background: var(--c); }
+.legend .line::before { height: 3px; width: 14px; vertical-align: 3px; }
+.legend .dashl::before { height: 0; border-top: 2px dashed var(--ink); border-radius: 0; vertical-align: 3px; background: none; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); padding: 6px 10px; border-radius: 6px;
+  font: 12px var(--f-mono); white-space: nowrap; transform: translate(-50%, -115%); opacity: 0; transition: opacity .1s; z-index: 5;
+}
+
+/* Formula */
+.formula {
+  font-family: var(--f-display); font-style: italic; font-size: 17px; text-align: center;
+  padding: 14px; background: var(--accent-soft); border-radius: 8px; margin-bottom: 14px; overflow-x: auto;
+}
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; }
+.frac span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 6px; }
+.steps { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.steps td, .steps th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.steps th { font-size: 12px; color: var(--muted); font-weight: 500; }
+.steps td.n { text-align: right; font-family: var(--f-mono); }
+.steps td.nw { white-space: nowrap; }
+.steps tr.total td { border-bottom: 0; font-weight: 700; }
+.steps tr.cur td { background: var(--hl-soft); }
+.note { font-size: 13px; color: var(--muted); margin: 12px 0 0; max-width: 75ch; }
+.note b { color: var(--ink); }
+pre.code {
+  margin: 0; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  font: 13px/1.6 var(--f-mono); overflow-x: auto; color: var(--ink);
+}
+pre.code .k { color: var(--accent); font-weight: 600; }
+pre.code .c { color: var(--muted); font-style: italic; }
+pre.code .hl { background: var(--hl-soft); color: var(--hl); border-radius: 3px; }
+
+/* Ro'yxat / jadval */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar input[type=text] { width: auto; flex: 1; min-width: 180px; font-size: 14px; padding: 8px 10px; }
+.toolbar .count { font: 13px var(--f-mono); color: var(--muted); }
+.tbl-wrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-radius: 8px; }
+table.dist { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.dist th, table.dist td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.dist th { color: var(--muted); font-weight: 500; font-size: 12px; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+table.dist td.l, table.dist th.l { text-align: left; }
+table.dist td.c, table.dist th.c { text-align: center; }
+table.dist td { font-family: var(--f-mono); }
+table.dist tr[data-i] { cursor: pointer; }
+table.dist tbody tr:hover td { background: var(--accent-soft); }
+table.dist tr.sel td { background: var(--hl-soft); font-weight: 600; }
+.mini { display: inline-block; height: 8px; background: var(--bar); border-radius: 2px; vertical-align: middle; }
+tr.sel .mini { background: var(--hl); }
+
+.stats dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 14px; }
+.stats dt { color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Matritsa */
+table.mat { border-collapse: collapse; font: 13px var(--f-mono); margin: 0 auto; font-variant-numeric: tabular-nums; }
+table.mat td, table.mat th { width: 34px; height: 30px; text-align: center; border: 1px solid var(--line); }
+table.mat th { color: var(--muted); font-weight: 500; background: var(--bg); }
+table.mat td.nz { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+table.mat td.sel { background: var(--hl); color: var(--panel); }
+table.mat td { cursor: pointer; }
+
+/* Navbat / stek */
+.tape { display: flex; gap: 6px; flex-wrap: wrap; min-height: 34px; align-items: center; }
+.tape span { font: 600 13px var(--f-mono); padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+.tape span.hl { background: var(--hl); color: var(--panel); }
+.tape .empty { background: transparent; color: var(--muted); font-weight: 400; padding: 4px 0; }
+.log { max-height: 260px; overflow: auto; font: 13px/1.6 var(--f-mono); margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; list-style: none; }
+.log li { padding: 1px 0; color: var(--muted); }
+.log li.cur { color: var(--hl); font-weight: 600; }
+
+/* Graf */
+svg.graph { width: 100%; height: auto; display: block; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+svg.graph .nd { cursor: pointer; }
+svg.graph .nd circle { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6; transition: fill .2s; }
+svg.graph .nd text { font: 600 13px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+svg.graph .nd .tag { font: 600 11px var(--f-mono); fill: var(--hl); }
+svg.graph .nd.soft circle { fill: var(--accent-soft); stroke: var(--accent); }
+svg.graph .nd.on circle { fill: var(--accent); stroke: var(--accent); }
+svg.graph .nd.on > text:not(.tag) { fill: var(--panel); }
+svg.graph .nd.hl circle { fill: var(--hl); stroke: var(--hl); }
+svg.graph .nd.hl > text:not(.tag) { fill: var(--panel); }
+svg.graph .nd.sel circle { stroke: var(--hl); stroke-width: 3.5; }
+svg.graph .ed { stroke: var(--muted); stroke-width: 2; fill: none; opacity: .75; }
+svg.graph .ed.on { stroke: var(--accent); stroke-width: 4; opacity: 1; }
+svg.graph .ed.hl { stroke: var(--hl); stroke-width: 4.5; opacity: 1; }
+svg.graph .ed.dim { opacity: .2; }
+svg.graph .ehit { stroke: transparent; stroke-width: 14; fill: none; cursor: pointer; }
+svg.graph .wl rect { fill: var(--panel); stroke: var(--line); }
+svg.graph .wl text { font: 600 11px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+svg.graph .wl.hl text { fill: var(--hl); }
+svg.graph .bgtxt { font: 12px var(--f-body); fill: var(--muted); }
+.gmodes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.gmodes .seg { flex: none; }
+.gmodes .seg button { padding: 6px 12px; }
+
+footer { margin-top: 36px; color: var(--muted); font-size: 12px; text-align: center; }
+footer a { color: var(--accent); }
+
+:root { --accent: light-dark(#1b6b8f, #6cc4ea); --accent-soft: light-dark(#d9ecf5, #193747); --bar: light-dark(#a6cfe2, #2e5c72); --hl: light-dark(#d1495b, #f58b98); --hl-soft: light-dark(#f8dfe2, #42242a); }
+svg.maze { width: 100%; height: auto; display: block; background: var(--panel); }
+svg.maze .wall { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; fill: none; }
+svg.maze .bfs { fill: none; stroke: var(--ok); stroke-width: 3; stroke-dasharray: 6 5; stroke-linecap: round; stroke-linejoin: round; }
+svg.maze .dfs { fill: none; stroke: var(--hl); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+svg.maze text { font: 700 12px var(--f-mono); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Graf aylanish algoritmlari · 12-mavzu · DFS — chuqurlikka qidirish</div>
+  <h1>Labirint laboratoriyasi: DFS stek yordamida qanday chuqurlikka kirib, orqaga qaytadi?</h1>
+  <p class="lede">Labirint — graf: kataklar tugunlar, devorsiz o'tishlar qirralar. DFS har doim eng oxirgi ochilgan katakdan davom etadi (stek, LIFO):
+  yo'l berk bo'lsa, orqaga qaytadi. Shu algoritm labirintni <b>quradi</b> ham (tasodifiy DFS ostov daraxti), <b>yechadi</b> ham. Natija BFS ning eng qisqa yo'li bilan solishtiriladi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field"><span class="lbl">O'lcham (qator × ustun)</span><div class="seg" id="sizeSeg"><button data-s="8x12">8×12</button><button data-s="12x18" class="on">12×18</button><button data-s="16x26">16×26</button></div></div>
+    <div class="field">
+      <label for="loops">Qo'shimcha o'tishlar (sikllar): <span id="loopsV" class="mono">10%</span></label>
+      <input type="range" id="loops" min="0" max="30" value="10" style="width:100%">
+    </div>
+    <div class="field"><label for="order">Qo'shnilarni ko'rish tartibi</label>
+      <select id="order"><option value="0">↑ → ↓ ← (yuqoridan, soat yo'nalishida)</option><option value="1">→ ↓ ← ↑ (o'ngdan)</option><option value="2">↓ → ↑ ← (pastdan)</option><option value="r">Tasodifiy</option></select></div>
+    <div class="field"><span class="lbl">Animatsiya</span><div class="seg" id="phaseSeg"><button data-p="solve" class="on">DFS yechish</button><button data-p="gen">Labirint qurilishi</button></div></div>
+    <label class="check"><input type="checkbox" id="showBfs" checked> BFS eng qisqa yo'lini ko'rsatish</label>
+    <div class="field"><label for="speed">Tezlik</label><input type="range" id="speed" min="0" max="950" value="780" style="width:100%" aria-label="Tezlik"></div>
+    <div class="btns"><button class="btn ghost" id="resetBtn">⟲</button><button class="btn ghost" id="prevBtn">←</button><button class="btn ghost" id="nextBtn">→</button><button class="btn acc" id="playBtn">▶ Ishga tushirish</button></div>
+    <button class="btn ghost" id="newBtn" style="margin-top:8px">Yangi labirint</button>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kPath">—</div><div class="l">DFS topgan yo'l (qadam)</div></div>
+      <div class="card kpi"><div class="v" id="kBfs">—</div><div class="l">BFS eng qisqa yo'li</div></div>
+      <div class="card kpi"><div class="v" id="kVis">—</div><div class="l">Ko'rilgan kataklar</div></div>
+      <div class="card kpi"><div class="v" id="kBack">—</div><div class="l">Orqaga qaytishlar · maks. stek</div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h2 id="mazeTitle">Labirint</h2>
+      <svg class="maze" id="maze" role="img" aria-label="Labirint"></svg>
+      <div class="legend"><span style="--c:var(--accent)">Stekdagi kataklar (joriy yo'l)</span><span style="--c:var(--accent-soft)">Ko'rilgan</span><span style="--c:var(--hl-soft)">Boshi berk (stekdan chiqarilgan)</span><span class="dashl">BFS yo'li</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Stek holati (yuqorisi o'ngda)</h2>
+    <div class="tape" id="stack"></div>
+    <p class="note" id="evNote"></p>
+    <pre class="code" style="margin-top:12px"><span class="k">def</span> dfs(start, goal):
+    stack, seen = [start], {start}
+    <span class="k">while</span> stack:
+        u = stack[-1]                  <span class="c"># eng oxirgi ochilgan (LIFO)</span>
+        <span class="k">if</span> u == goal: <span class="k">return</span> stack     <span class="c"># stek = topilgan yo'l</span>
+        v = next((w <span class="k">for</span> w <span class="k">in</span> nbrs(u) <span class="k">if</span> w <span class="k">not in</span> seen), <span class="k">None</span>)
+        <span class="k">if</span> v <span class="k">is None</span>:
+            stack.pop()                <span class="c"># boshi berk — orqaga</span>
+        <span class="k">else</span>:
+            seen.add(v); stack.append(v)</pre>
+  </div>
+  <div class="card">
+    <h2>DFS va BFS: shu labirintda</h2>
+    <table class="steps" id="cmp"></table>
+    <p class="note" id="cmpNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card stats">
+    <h2>Labirint grafi xossalari</h2>
+    <dl id="stats"></dl>
+  </div>
+  <div class="card">
+    <h2>Tasodifiy DFS bilan qurish</h2>
+    <p class="note" style="margin-top:0">Barcha devorlar turgan holatdan boshlanadi. DFS tasodifiy ko'rilmagan qo'shniga o'tib, oradagi devorni buzadi; qo'shni qolmasa orqaga qaytadi.
+    Natija — to'rning <b>ostov daraxti</b>: har ikki katak orasida yagona yo'l, o'tishlar soni = kataklar − 1. "Qo'shimcha o'tishlar" daraxtga sikl qo'shadi —
+    shunda DFS yo'li eng qisqa bo'lmay qoladi, BFS esa doim eng qisqasini topadi.</p>
+    <div class="verify" id="genInfo"></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2 id="logTitle">DFS hodisalari jurnali</h2>
+  <div class="tbl-wrap" style="max-height:360px"><table class="dist" id="log"></table></div>
+</section>
+
+<footer>DFS labirint laboratoriyasi · stek, orqaga qaytish, ostov daraxti · 12-mavzu: Graflarda chuqurlikka qidirish (DFS)</footer>
+</div>
+
+<script>
+/* ===== Umumiy yordamchilar (barcha laboratoriyalar uchun) ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = x => (typeof x === "bigint" ? x : Number(x)).toLocaleString("ru-RU").replace(/[  ]/g, " ");
+const fmtPct = (p, d = 2) => (p * 100).toFixed(d) + "%";
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹", SUB = "₀₁₂₃₄₅₆₇₈₉";
+const sup = s => String(s).replace(/[\d-]/g, d => d === "-" ? "⁻" : SUP[d]);
+const sub = s => String(s).replace(/\d/g, d => SUB[d]);
+const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+const gcdB = (a, b) => { a = a < 0n ? -a : a; while (b) [a, b] = [b, a % b]; return a; };
+function factB(n) { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; }
+function binomB(n, k) {
+  if (k < 0 || k > n) return 0n;
+  k = Math.min(k, n - k); let r = 1n;
+  for (let i = 1; i <= k; i++) r = r * BigInt(n - k + i) / BigInt(i);
+  return r;
+}
+/* Katta sonni qisqa ko'rinishda: 12 345 yoki 1,23·10¹⁸ */
+function big(x, lim = 15) {
+  const s = (typeof x === "bigint" ? (x < 0n ? -x : x) : Math.abs(Math.round(x))).toString();
+  if (s.length <= lim) return fmt(x);
+  return (x < 0 ? "−" : "") + s[0] + "," + s.slice(1, 3) + "·10" + sup(s.length - 1);
+}
+function niceTicks(max, n = 5) {
+  if (!(max > 0)) return { top: 1, step: .2 };
+  const raw = max / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+  return { top: Math.ceil(max / step - 1e-9) * step, step };
+}
+/* Tooltip: wrap — position:relative konteyner */
+function tipper(wrap, tip) {
+  return {
+    show(e, text) {
+      const r = wrap.getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + wrap.scrollLeft) + "px";
+      tip.style.top = (e.clientY - r.top) + "px";
+      tip.textContent = text; tip.style.opacity = 1;
+    },
+    hide() { tip.style.opacity = 0; }
+  };
+}
+/* Ustunli diagramma. o: {labels, values, sel, W, H, yfmt, xlabel, cls(i), extra(x,y,geom)} */
+function barChart(svg, o) {
+  const W = o.W || 760, H = o.H || 280, L = o.L || 54, R = 12, T = 14, B = o.xlabel ? 38 : 26;
+  const cw = W - L - R, ch = H - T - B, k = o.values.length, bw = cw / Math.max(1, k);
+  const vmax = Math.max(o.ymin || 0, ...o.values.map(Number).filter(isFinite));
+  const { top, step } = niceTicks(vmax || 1);
+  const y = v => T + ch - v / top * ch, yfmt = o.yfmt || (v => fmt(+v.toPrecision(6)));
+  let g = "";
+  for (let v = 0; v <= top + 1e-9; v += step)
+    g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${yfmt(v)}</text>`;
+  const every = Math.ceil(k / (o.maxLabels || 24));
+  o.values.forEach((v, i) => {
+    const pad = Math.min(4, bw * .15), h = Math.max(0, y(0) - y(v));
+    g += `<rect class="bar ${i === o.sel ? "sel" : ""} ${o.cls ? o.cls(i) : ""}" data-i="${i}" x="${L + i * bw + pad}" y="${y(0) - h}" width="${Math.max(1, bw - 2 * pad)}" height="${h}" rx="2"/>`;
+    if (i % every === 0 || i === o.sel)
+      g += `<text x="${L + (i + .5) * bw}" y="${H - B + 15}" text-anchor="middle" ${i === o.sel ? 'style="fill:var(--hl);font-weight:600"' : ""}>${esc(o.labels[i])}</text>`;
+  });
+  g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
+  if (o.xlabel) g += `<text x="${L + cw / 2}" y="${H - 3}" text-anchor="middle">${esc(o.xlabel)}</text>`;
+  if (o.extra) g += o.extra({ L, T, cw, ch, bw, y, x: i => L + (i + .5) * bw, top });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+}
+
+/* ===== Graf chizish va muharrir =====
+   G = { pos: [[x,y],...], labels: [...], edges: [{u,v,w}], directed: bool }
+   o = { nodeCls(i), edgeCls(j), tag(i), weights: bool, W, H } */
+const NR = 17;
+function drawGraph(svg, G, o = {}) {
+  const W = o.W || 760, H = o.H || 400;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let g = `<defs>${["muted", "accent", "hl"].map(c => `<marker id="ar-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--${c})"/></marker>`).join("")}</defs>`;
+  if (!G.pos.length && o.empty) g += `<text class="bgtxt" x="${W / 2}" y="${H / 2}" text-anchor="middle">${esc(o.empty)}</text>`;
+  const groups = {};
+  G.edges.forEach((e, j) => { const key = Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v); (groups[key] = groups[key] || []).push(j); });
+  let labels = "";
+  G.edges.forEach((e, j) => {
+    const cls = o.edgeCls ? o.edgeCls(j) : "";
+    const col = /\bhl\b/.test(cls) ? "hl" : /\bon\b/.test(cls) ? "accent" : "muted";
+    const [x1, y1] = G.pos[e.u], [x2, y2] = G.pos[e.v];
+    let d, lx, ly;
+    if (e.u === e.v) {
+      d = `M${x1 - 8},${y1 - NR + 3} C${x1 - 30},${y1 - 62} ${x1 + 30},${y1 - 62} ${x1 + 8},${y1 - NR + 3}`;
+      lx = x1; ly = y1 - 52;
+    } else {
+      const grp = groups[Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v)], m = grp.length, idx = grp.indexOf(j);
+      let off = m > 1 ? (idx - (m - 1) / 2) * 30 : 0;
+      if (e.u > e.v) off = -off; // normal yo'nalishini bir xil qilish
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      const cx = (x1 + x2) / 2 + nx * off * 2, cy = (y1 + y2) / 2 + ny * off * 2;
+      // uchlarni tugun chegarasigacha qisqartirish
+      const a1 = Math.atan2(cy - y1, cx - x1), a2 = Math.atan2(cy - y2, cx - x2);
+      const s = G.directed ? NR + 2 : NR;
+      const sx = x1 + Math.cos(a1) * NR, sy = y1 + Math.sin(a1) * NR, ex = x2 + Math.cos(a2) * s, ey = y2 + Math.sin(a2) * s;
+      d = `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+      lx = (x1 + x2) / 2 + nx * off; ly = (y1 + y2) / 2 + ny * off;
+    }
+    g += `<path class="ed ${cls}" d="${d}" ${G.directed ? `marker-end="url(#ar-${col})"` : ""}/><path class="ehit" data-e="${j}" d="${d}"/>`;
+    if (o.weights && e.w !== undefined) {
+      const t = String(e.w), wdt = 8 + t.length * 7;
+      labels += `<g class="wl ${col === "hl" ? "hl" : ""}" data-e="${j}"><rect x="${lx - wdt / 2}" y="${ly - 9}" width="${wdt}" height="18" rx="4"/><text x="${lx}" y="${ly}">${esc(t)}</text></g>`;
+    }
+  });
+  g += labels;
+  G.pos.forEach(([x, y], i) => {
+    const tag = o.tag ? o.tag(i) : "";
+    let tx = x, ty = y - NR - 9;
+    if (tag !== "" && tag !== undefined) {
+      // yorliqni qirralar eng kam bo'lgan yo'nalishga qo'yish (avval tepaga)
+      const angs = [];
+      G.edges.forEach(e => {
+        if (e.u === e.v) { if (e.u === i) angs.push(-Math.PI / 2); return; }
+        const k = e.u === i ? e.v : e.v === i ? e.u : -1;
+        if (k >= 0) angs.push(Math.atan2(G.pos[k][1] - y, G.pos[k][0] - x));
+      });
+      const cands = [-90, -45, -135, 0, 180, 45, 135, 90].map(a => a * Math.PI / 180);
+      const gap = c => angs.reduce((m, a) => { let d = Math.abs(a - c) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return Math.min(m, d); }, Math.PI);
+      // birinchi yetarlicha bo'sh (≥ 40°) yo'nalish, bo'lmasa eng bo'shi
+      let best = cands.find(c => gap(c) >= 0.7);
+      if (best === undefined) best = cands.reduce((b, c) => gap(c) > gap(b) ? c : b);
+      const r = NR + 10;
+      tx = x + Math.cos(best) * (r + (Math.abs(Math.cos(best)) > 0.3 ? 4 : 0));
+      ty = y + Math.sin(best) * r + (Math.sin(best) > 0.3 ? 2 : 0);
+    }
+    g += `<g class="nd ${o.nodeCls ? o.nodeCls(i) : ""}" data-n="${i}"><circle cx="${x}" cy="${y}" r="${NR}"/><text x="${x}" y="${y}">${esc(G.labels[i])}</text>${tag !== "" && tag !== undefined ? `<text class="tag" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${esc(tag)}</text>` : ""}</g>`;
+  });
+  svg.innerHTML = g;
+}
+/* Muharrir: bo'sh joyni bosish — tugun qo'shish, ikki tugunni ketma-ket bosish — qirra,
+   tugunni sudrash — joyini o'zgartirish, "O'chirish" rejimida bosish — o'chirish.
+   opts: { G, redraw(), changed(), mode(): "edit"|"del", weight(): number|undefined, maxN, allowLoops, multi } */
+function graphEditor(svg, opts) {
+  let drag = null, sel = -1, moved = false;
+  const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+  const vb = () => svg.viewBox.baseVal;
+  const clamp = ([x, y]) => [Math.max(NR + 2, Math.min(vb().width - NR - 2, x)), Math.max(NR + 2, Math.min(vb().height - NR - 2, y))];
+  const api = { get sel() { return sel; }, clear() { sel = -1; } };
+  svg.addEventListener("pointerdown", e => {
+    const G = opts.G();
+    const nEl = e.target.closest("[data-n]"), eEl = e.target.closest("[data-e]");
+    moved = false;
+    if (nEl) { drag = +nEl.dataset.n; svg.setPointerCapture(e.pointerId); return; }
+    drag = null;
+    if (opts.mode() === "del") {
+      if (eEl) { G.edges.splice(+eEl.dataset.e, 1); sel = -1; opts.changed(); }
+      return;
+    }
+    if (eEl) { if (opts.edgeClick) opts.edgeClick(+eEl.dataset.e); return; }
+    if (opts.noAdd) { sel = -1; opts.redraw(); return; }
+    if (G.pos.length >= (opts.maxN || 26)) return;
+    G.pos.push(clamp(pt(e)));
+    G.labels.push(opts.label ? opts.label(G.pos.length - 1) : String(G.pos.length));
+    sel = -1; opts.changed();
+  });
+  svg.addEventListener("pointermove", e => {
+    if (drag === null) return;
+    const G = opts.G(), p = clamp(pt(e)), o = G.pos[drag];
+    if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 3 || moved) { moved = true; G.pos[drag] = p; opts.redraw(); }
+  });
+  svg.addEventListener("pointerup", () => {
+    if (drag === null) return;
+    const G = opts.G(), i = drag; drag = null;
+    if (moved) return;
+    if (opts.mode() === "del") {
+      G.edges = G.edges.filter(e => e.u !== i && e.v !== i).map(e => ({ ...e, u: e.u > i ? e.u - 1 : e.u, v: e.v > i ? e.v - 1 : e.v }));
+      G.pos.splice(i, 1); G.labels.splice(i, 1);
+      if (opts.relabel) G.labels = G.pos.map((_, k) => opts.label(k));
+      sel = -1; opts.changed(); return;
+    }
+    if (opts.nodeClick && opts.nodeClick(i)) return;
+    if (sel === -1) { sel = i; opts.redraw(); return; }
+    if (sel === i && !opts.allowLoops) { sel = -1; opts.redraw(); return; }
+    const u = sel, v = i;
+    const ex = G.edges.findIndex(e => (e.u === u && e.v === v) || (!G.directed && e.u === v && e.v === u));
+    if (ex >= 0 && !opts.multi) G.edges.splice(ex, 1);
+    else G.edges.push({ u, v, w: opts.weight ? opts.weight() : undefined });
+    sel = -1; opts.changed();
+  });
+  return api;
+}
+/* Doira bo'ylab joylashtirish */
+function circlePos(n, W = 760, H = 400, r) {
+  r = r || Math.min(W, H) / 2 - 40;
+  return Array.from({ length: n }, (_, i) => [W / 2 + r * Math.cos(-Math.PI / 2 + 2 * Math.PI * i / n), H / 2 + r * Math.sin(-Math.PI / 2 + 2 * Math.PI * i / n)].map(v => Math.round(v)));
+}
+const LET = i => i < 26 ? String.fromCharCode(65 + i) : "N" + i;
+function adjList(G) {
+  const A = G.pos.map(() => []);
+  G.edges.forEach((e, j) => { A[e.u].push({ v: e.v, w: e.w, j }); if (!G.directed && e.u !== e.v) A[e.v].push({ v: e.u, w: e.w, j }); });
+  return A;
+}
+/* Qadamli animatsiya boshqaruvchisi */
+function player(o) {
+  // o: {count(), step(i), speed(): ms, onState(playing)}
+  let i = 0, t = null;
+  const api = {
+    get i() { return i; },
+    set(k) { i = Math.max(0, Math.min(o.count(), k)); o.step(i); },
+    next() { if (i < o.count()) api.set(i + 1); else api.stop(); },
+    prev() { api.stop(); api.set(i - 1); },
+    play() { if (t) return api.stop(); if (i >= o.count()) api.set(0); t = setInterval(api.next, o.speed()); o.onState && o.onState(true); },
+    stop() { clearInterval(t); t = null; o.onState && o.onState(false); },
+    reset() { api.stop(); api.set(0); },
+    get playing() { return !!t; }
+  };
+  return api;
+}
+
+{
+const DIRS = [[-1, 0, 1, 4], [0, 1, 2, 8], [1, 0, 4, 1], [0, -1, 8, 2]]; // dr, dc, bit, qarama-qarshi bit
+const ORDERS = { 0: [0, 1, 2, 3], 1: [1, 2, 3, 0], 2: [2, 1, 0, 3] };
+const state = { R: 12, C: 18, seed: 7, phase: "solve", maze: null, solve: null };
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function build() {
+  const { R, C } = state, N = R * C, rand = rng(state.seed), walls = new Array(N).fill(15), carves = [];
+  const seen = new Array(N).fill(false), st = [0]; seen[0] = true;
+  while (st.length) {
+    const u = st[st.length - 1], r = Math.floor(u / C), c = u % C;
+    const opts = DIRS.map((d, k) => [r + d[0], c + d[1], k]).filter(([y, x]) => y >= 0 && y < R && x >= 0 && x < C && !seen[y * C + x]);
+    if (!opts.length) { st.pop(); continue; }
+    const [y, x, k] = opts[Math.floor(rand() * opts.length)], v = y * C + x;
+    walls[u] &= ~DIRS[k][2]; walls[v] &= ~DIRS[k][3]; carves.push([u, v, k]); seen[v] = true; st.push(v);
+  }
+  // qo'shimcha o'tishlar
+  const extra = [], pct = +$("loops").value / 100, rand2 = rng(state.seed * 31 + 1);
+  for (let u = 0; u < N; u++) for (const k of [1, 2]) {
+    const r = Math.floor(u / C) + DIRS[k][0], c = u % C + DIRS[k][1];
+    if (r < R && c < C && (walls[u] & DIRS[k][2]) && rand2() < pct) { const v = r * C + c; walls[u] &= ~DIRS[k][2]; walls[v] &= ~DIRS[k][3]; extra.push([u, v, k]); }
+  }
+  state.maze = { walls, carves, extra };
+  solve();
+}
+const nbrs = (walls, u, ord) => { const { R, C } = state, r = Math.floor(u / C), c = u % C; return ord.filter(k => !(walls[u] & DIRS[k][2])).map(k => (r + DIRS[k][0]) * C + c + DIRS[k][1]); };
+function solve() {
+  const { R, C } = state, N = R * C, F = N - 1, walls = state.maze.walls, o = $("order").value, rand = rng(state.seed + 99);
+  const ev = [], seen = new Array(N).fill(false), st = [0]; seen[0] = true; ev.push({ t: "push", c: 0 });
+  while (st.length) {
+    const u = st[st.length - 1]; if (u === F) break;
+    let ord = o === "r" ? [0, 1, 2, 3].sort(() => rand() - .5) : ORDERS[o];
+    const v = nbrs(walls, u, ord).find(w => !seen[w]);
+    if (v === undefined) { st.pop(); ev.push({ t: "pop", c: u }); } else { seen[v] = true; st.push(v); ev.push({ t: "push", c: v }); }
+  }
+  // BFS
+  const dist = new Array(N).fill(-1), par = new Array(N).fill(-1), q = [0]; dist[0] = 0; let bfsVisited = 0;
+  while (q.length) { const u = q.shift(); bfsVisited++; if (u === F) break; for (const v of nbrs(walls, u, [0, 1, 2, 3])) if (dist[v] < 0) { dist[v] = dist[u] + 1; par[v] = u; q.push(v); } }
+  const bpath = []; for (let c = F; c >= 0; c = par[c]) bpath.unshift(c);
+  state.solve = { ev, bpath, bdist: dist[F], bfsVisited, dfsPath: st.slice() };
+  buildLog(); renderStatic();
+  pl.stop(); pl.set(state.phase === "solve" ? Math.round(ev.length * .45) : state.maze.carves.length);
+}
+
+const cs = () => Math.min(40, 760 / state.C);
+const ctr = c => { const s = cs(); return [(c % state.C + .5) * s, (Math.floor(c / state.C) + .5) * s]; };
+function wallPath(walls) {
+  const { R, C } = state, s = cs(); let d = "";
+  for (let u = 0; u < R * C; u++) {
+    const x = (u % C) * s, y = Math.floor(u / C) * s;
+    if (walls[u] & 1) d += `M${x},${y}h${s}`; if (walls[u] & 8) d += `M${x},${y}v${s}`;
+    if (Math.floor(u / C) === R - 1 && walls[u] & 4) d += `M${x},${y + s}h${s}`; if (u % C === C - 1 && walls[u] & 2) d += `M${x + s},${y}v${s}`;
+  }
+  return d;
+}
+function frame(i) {
+  const { R, C } = state, N = R * C, s = cs(), W = C * s, H = R * s;
+  let walls, fill = new Array(N).fill(""), stack = [], back = 0, maxSt = 0, visited = 0, cur = -1, e = null;
+  if (state.phase === "gen") {
+    walls = new Array(N).fill(15); const seen = new Set([0]);
+    state.maze.carves.slice(0, i).forEach(([u, v, k]) => { walls[u] &= ~DIRS[k][2]; walls[v] &= ~DIRS[k][3]; seen.add(v); });
+    if (i >= state.maze.carves.length) state.maze.extra.forEach(([u, v, k]) => { walls[u] &= ~DIRS[k][2]; walls[v] &= ~DIRS[k][3]; });
+    seen.forEach(c => fill[c] = "var(--accent-soft)"); cur = i ? state.maze.carves[i - 1][1] : 0; visited = seen.size;
+  } else {
+    walls = state.maze.walls;
+    const ev = state.solve.ev, inSt = new Set();
+    for (let t = 0; t < i; t++) { e = ev[t]; if (e.t === "push") { stack.push(e.c); visited++; fill[e.c] = "var(--accent-soft)"; } else { stack.pop(); back++; fill[e.c] = "var(--hl-soft)"; } maxSt = Math.max(maxSt, stack.length); }
+    stack.forEach(c => fill[c] = "var(--accent)"); cur = stack[stack.length - 1];
+  }
+  if (cur >= 0) fill[cur] = "var(--hl)";
+  let g = "";
+  fill.forEach((f, c) => { if (f) g += `<rect x="${(c % C) * s}" y="${Math.floor(c / C) * s}" width="${s}" height="${s}" style="fill:${f}"/>`; });
+  if (state.phase === "solve" && $("showBfs").checked && i >= state.solve.ev.length) g += `<polyline class="bfs" points="${state.solve.bpath.map(c => ctr(c).join(",")).join(" ")}"/>`;
+  if (state.phase === "solve" && stack.length > 1) g += `<polyline class="dfs" points="${stack.map(c => ctr(c).join(",")).join(" ")}"/>`;
+  g += `<path class="wall" d="${wallPath(walls)}"/>`;
+  const [sx, sy] = ctr(0), [fx, fy] = ctr(N - 1);
+  g += `<text x="${sx}" y="${sy}">S</text><text x="${fx}" y="${fy}">F</text>`;
+  const svg = $("maze"); svg.setAttribute("viewBox", `-3 -3 ${W + 6} ${H + 6}`); svg.innerHTML = g;
+
+  const rc = c => `(${Math.floor(c / C)},${c % C})`;
+  if (state.phase === "solve") {
+    const done = i >= state.solve.ev.length;
+    $("kPath").textContent = done ? state.solve.dfsPath.length - 1 : `${Math.max(0, stack.length - 1)}…`;
+    $("kVis").textContent = `${visited} / ${N}`;
+    $("kBack").textContent = `${back} · ${maxSt}`;
+    $("stack").innerHTML = stack.length ? (stack.length > 16 ? `<span class="empty">… ${stack.length - 16} ta</span>` : "") + stack.slice(-16).map((c, t, a) => `<span class="${t === a.length - 1 ? "hl" : ""}">${rc(c)}</span>`).join("") : `<span class="empty">bo'sh</span>`;
+    $("evNote").innerHTML = !e ? "Boshlanish: S katak stekka solindi." : e.t === "push" ? `${rc(e.c)} ochildi va stekka qo'shildi (chuqurlik ${stack.length}).` : `${rc(e.c)} dan yo'l yo'q — stekdan chiqarildi (orqaga qaytish № ${back}).` + (done ? " <b>F topildi!</b>" : "");
+    if (done) $("evNote").innerHTML = `<b>F topildi.</b> Stekda qolgan ${state.solve.dfsPath.length} ta katak — S dan F gacha yo'l (${state.solve.dfsPath.length - 1} qadam).`;
+    document.querySelectorAll("#log tr.sel").forEach(t => t.classList.remove("sel"));
+    const tr = document.querySelector(`#log tr[data-i="${i - 1}"]`); if (tr) { tr.classList.add("sel"); }
+    $("mazeTitle").textContent = `Labirint ${R}×${C} · DFS qadam ${i} / ${state.solve.ev.length}`;
+  } else {
+    $("kVis").textContent = `${visited} / ${N}`;
+    $("mazeTitle").textContent = `Labirint qurilishi · ${i} / ${state.maze.carves.length} devor buzildi`;
+    $("evNote").textContent = i < state.maze.carves.length ? `Tasodifiy DFS ${rc(cur)} katakda: keyingi ko'rilmagan qo'shnigacha devor buziladi.` : "Labirint tayyor: har bir katakka yagona yo'l bor (ostov daraxti).";
+  }
+}
+function renderStatic() {
+  const { R, C } = state, N = R * C, sv = state.solve, m = state.maze;
+  $("kBfs").textContent = sv.bdist;
+  const pushes = sv.ev.filter(e => e.t === "push").length, pops = sv.ev.length - pushes;
+  let deadEnds = 0, edges = 0; for (let u = 0; u < N; u++) { const k = 4 - [1, 2, 4, 8].filter(b => m.walls[u] & b).length; if (k === 1) deadEnds++; edges += k; }
+  edges /= 2;
+  $("cmp").innerHTML = `<tr><th></th><th>DFS</th><th>BFS</th></tr>
+    <tr><td>Tuzilma</td><td class="mono">stek (LIFO)</td><td class="mono">navbat (FIFO)</td></tr>
+    <tr><td>Ko'rilgan kataklar</td><td class="n">${pushes}</td><td class="n">${sv.bfsVisited}</td></tr>
+    <tr><td>Topilgan yo'l</td><td class="n">${sv.dfsPath.length - 1}</td><td class="n">${sv.bdist}</td></tr>
+    <tr><td>Eng qisqami?</td><td>${sv.dfsPath.length - 1 === sv.bdist ? "ha (bu labirintda)" : "yo'q"}</td><td>har doim</td></tr>
+    <tr><td>Orqaga qaytishlar</td><td class="n">${pops}</td><td class="n">—</td></tr>
+    <tr><td>Murakkablik</td><td class="mono">O(V + E)</td><td class="mono">O(V + E)</td></tr>`;
+  $("cmpNote").innerHTML = m.extra.length ? `Labirintda ${m.extra.length} ta qo'shimcha o'tish bor (sikllar), shuning uchun yo'llar ko'p: DFS birinchi topganini qaytaradi${sv.dfsPath.length - 1 > sv.bdist ? `, u eng qisqasidan ${sv.dfsPath.length - 1 - sv.bdist} qadam uzun` : ""}.`
+    : `Sikllarsiz labirint (daraxt) da S dan F gacha yo'l yagona, shuning uchun DFS ham, BFS ham aynan bitta yo'lni topadi — farq faqat ko'rilgan kataklar sonida.`;
+  $("stats").innerHTML = `
+    <dt>Tugunlar (kataklar)</dt><dd>${N}</dd>
+    <dt>Qirralar (o'tishlar)</dt><dd>${edges} = ${N - 1} (daraxt) + ${m.extra.length} (qo'shimcha)</dd>
+    <dt>Siklomatik son</dt><dd>|E| − |V| + 1 = ${edges - N + 1}</dd>
+    <dt>Boshi berk kataklar</dt><dd>${deadEnds} ta (daraja = 1)</dd>
+    <dt>DFS daraxti qirralari</dt><dd>${pushes - 1} ta (ko'rilgan − 1)</dd>
+    <dt>Qo'shnilar tartibi</dt><dd>${$("order").selectedOptions[0].textContent}</dd>`;
+  $("genInfo").innerHTML = `<span class="chip">Buzilgan devorlar: ${m.carves.length} = ${N} − 1</span><span class="chip">Qo'shimcha o'tishlar: ${m.extra.length}</span><span class="chip">Urug' (seed): ${state.seed}</span>`;
+}
+function buildLog() {
+  const { C } = state, ev = state.solve.ev; let depth = 0;
+  $("log").innerHTML = `<thead><tr><th>#</th><th class="l">Hodisa</th><th class="l">Katak</th><th>Stek chuqurligi</th></tr></thead><tbody>` +
+    ev.map((e, t) => { depth += e.t === "push" ? 1 : -1; return `<tr data-i="${t}"><td>${t + 1}</td><td class="l">${e.t === "push" ? "push (ochildi)" : "pop (orqaga)"}</td><td class="l">(${Math.floor(e.c / C)},${e.c % C})</td><td>${depth}</td></tr>`; }).join("") + "</tbody>";
+  $("logTitle").textContent = `DFS hodisalari jurnali · ${ev.length} ta`;
+}
+$("log").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (tr && state.phase === "solve") { pl.stop(); pl.set(+tr.dataset.i + 1); } });
+
+const count = () => state.phase === "solve" ? state.solve.ev.length : state.maze.carves.length;
+const pl = player({ count, step: frame, speed: () => 1000 - +$("speed").value, onState: p => $("playBtn").textContent = p ? "⏸ Pauza" : "▶ Ishga tushirish" });
+$("playBtn").addEventListener("click", () => pl.play());
+$("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
+$("prevBtn").addEventListener("click", () => pl.prev());
+$("resetBtn").addEventListener("click", () => pl.reset());
+$("speed").addEventListener("input", () => { if (pl.playing) { pl.stop(); pl.play(); } });
+$("newBtn").addEventListener("click", () => { state.seed = 1 + Math.floor(Math.random() * 99999); build(); });
+$("sizeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; [state.R, state.C] = b.dataset.s.split("x").map(Number); document.querySelectorAll("#sizeSeg button").forEach(x => x.classList.toggle("on", x === b)); build(); });
+$("phaseSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.phase = b.dataset.p; document.querySelectorAll("#phaseSeg button").forEach(x => x.classList.toggle("on", x === b)); pl.stop(); pl.set(state.phase === "gen" ? 0 : Math.round(state.solve.ev.length * .45)); });
+$("loops").addEventListener("input", () => { $("loopsV").textContent = $("loops").value + "%"; build(); });
+$("order").addEventListener("change", solve);
+$("showBfs").addEventListener("change", () => pl.set(pl.i));
+
+build();
+}
+</script>
+</body>
+</html>

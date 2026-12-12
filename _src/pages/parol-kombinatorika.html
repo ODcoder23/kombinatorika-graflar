@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>Parol Laboratoriyasi</title>
+<meta name="claude:search" content="Parollar sonini qo'shish va ko'paytirish qoidalari bilan hisoblaydigan laboratoriya. Alifbo, uzunlik va 'kamida bitta raqam' kabi shartlar tanlanadi; parollar soni, entropiya va brute-force vaqti, inklyuziya-ekskluziya qadamlari va variantlar daraxti ko'rsatiladi.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#1f5f8b, #6fb3e0); --accent-soft: light-dark(#dcebf5, #1c3346); --bar: light-dark(#a7c7de, #2f5878); }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.toggles button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 10px; text-align: left; cursor: pointer; font: 14px var(--f-body); min-height: 44px; }
+.toggles button b { display: block; font: 600 15px var(--f-mono); }
+.toggles button small { color: var(--muted); }
+.toggles button.on { border-color: var(--accent); background: var(--accent-soft); }
+.toggles button.on b { color: var(--accent); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.pw { font: 600 20px var(--f-mono); padding: 10px 12px; background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; overflow-wrap: anywhere; min-height: 48px; margin-top: 10px; }
+.pw i { font-style: normal; }
+.pw .g0 { color: var(--ink); } .pw .g1 { color: var(--accent); } .pw .g2 { color: var(--hl); } .pw .g3 { color: var(--ok); }
+svg.tree { width: 100%; height: auto; display: block; }
+svg.tree line { stroke: var(--line); stroke-width: 1.2; }
+svg.tree circle { stroke: var(--panel); stroke-width: 1.5; }
+svg.tree text { font: 11px var(--f-mono); fill: var(--muted); }
+.cnt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.cnt label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+.cnt input { width: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Kombinatorika · 2-mavzu · Kiberxavfsizlik tatbiqi</div>
+  <h1>Parol laboratoriyasi: nechta parol bor va uni brute-force bilan buzish qancha vaqt oladi?</h1>
+  <p class="lede">Belgilar guruhlari bir-biri bilan kesishmaydi, shuning uchun alifbo hajmi <b>qo'shish qoidasi</b> bilan topiladi.
+  Har bir o'ringa belgi mustaqil tanlanadi, shuning uchun parollar soni <b>ko'paytirish qoidasi</b> bilan topiladi. "Kamida bitta raqam" kabi shartlar
+  to'ldiruvchi va inklyuziya-ekskluziya formulasi bilan hisoblanadi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field">
+      <span class="lbl">Belgilar guruhlari (YOKI → qo'shish)</span>
+      <div class="toggles" id="groups"></div>
+    </div>
+    <div class="field">
+      <label for="lenNum">Parol uzunligi (L)</label>
+      <div class="row">
+        <input type="number" id="lenNum" min="1" max="32" value="8">
+        <input type="range" id="lenRange" min="1" max="24" value="8" aria-label="Uzunlik">
+      </div>
+      <div class="err" id="err"></div>
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" id="atLeast"> Har bir tanlangan guruhdan kamida bitta belgi</label>
+      <label class="check"><input type="checkbox" id="upTo"> Uzunlik 1 dan L gacha bo'lishi mumkin</label>
+    </div>
+    <div class="field">
+      <label for="speed">Hujumchi tezligi</label>
+      <select id="speed">
+        <option value="1e3">10³ / s — onlayn forma (cheklovli)</option>
+        <option value="1e6">10⁶ / s — oddiy kompyuter</option>
+        <option value="1e10" selected>10¹⁰ / s — GPU (offlayn xesh)</option>
+        <option value="1e13">10¹³ / s — GPU klaster</option>
+      </select>
+    </div>
+    <button class="btn" id="genBtn">Tasodifiy parol yaratish</button>
+    <div class="pw" id="pw" aria-live="polite"></div>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kN">—</div><div class="l" id="kNL">Mumkin bo'lgan parollar</div></div>
+      <div class="card kpi"><div class="v" id="kAlpha">—</div><div class="l">Alifbo hajmi n</div></div>
+      <div class="card kpi"><div class="v" id="kBits">—</div><div class="l">Entropiya, bit (log₂ N)</div></div>
+      <div class="card kpi"><div class="v" id="kTime">—</div><div class="l">O'rtacha buzish vaqti (N/2)</div></div>
+    </div>
+    <div class="verify" id="verify"></div>
+    <div class="card" style="margin-top:18px">
+      <h2 id="chartTitle">Entropiya uzunlikka qarab</h2>
+      <div class="chart-wrap" id="cWrap">
+        <svg class="chart" id="chart" role="img" aria-label="Entropiya uzunlikka qarab"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="legend"><span style="--c:var(--bar)">Entropiya, bit</span><span style="--c:var(--hl)">Tanlangan uzunlik</span><span class="dashl">80 bit — tavsiya etilgan chegara</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Ko'paytirish qoidasi: o'rinma-o'rin</h2>
+    <div class="formula" id="mulFormula"></div>
+    <table class="steps" id="mulSteps"></table>
+    <p class="note" id="mulNote"></p>
+  </div>
+  <div class="card">
+    <h2>"Kamida bittadan": inklyuziya–ekskluziya</h2>
+    <div class="formula">N = Σ<sub>S ⊆ guruhlar</sub> (−1)<sup>|S|</sup> · (n − n<sub>S</sub>)<sup>L</sup></div>
+    <table class="steps" id="ieSteps"></table>
+    <p class="note" id="ieNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Variantlar daraxti va Dekart ko'paytma</h2>
+    <div class="cnt">
+      <div><label for="t1">Futbolka</label><input type="number" id="t1" min="1" max="5" value="3"></div>
+      <div><label for="t2">Shim</label><input type="number" id="t2" min="1" max="5" value="2"></div>
+      <div><label for="t3">Tufli</label><input type="number" id="t3" min="1" max="5" value="2"></div>
+    </div>
+    <svg class="tree" id="tree" role="img" aria-label="Variantlar daraxti"></svg>
+    <p class="note" id="treeNote"></p>
+  </div>
+  <div class="card stats">
+    <h2>Tahlil</h2>
+    <dl id="stats"></dl>
+    <p class="note">Uzunlikni 1 taga oshirish N ni <b>n marta</b> ko'paytiradi, alifboni kengaytirish esa faqat asosni oshiradi.
+    Shuning uchun uzun parol (L) qisqa, lekin murakkab paroldan kuchliroq: log₂ N = L · log₂ n.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>To'liq jadval: uzunlik bo'yicha</h2>
+  <div class="tbl-wrap"><table class="dist" id="table"></table></div>
+</section>
+
+<footer>Parol laboratoriyasi · qo'shish va ko'paytirish qoidalari · 2-mavzu: Kombinatorika haqida umumiy tushuncha</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String.fromCharCode(a + i)).join("");
+const GROUPS = [
+  { name: "Kichik harflar", sh: "a–z", chars: range(97, 122) },
+  { name: "Katta harflar", sh: "A–Z", chars: range(65, 90) },
+  { name: "Raqamlar", sh: "0–9", chars: range(48, 57) },
+  { name: "Maxsus belgilar", sh: "!@#…", chars: range(33, 47) + range(58, 64) + range(91, 96) + range(123, 126) }
+];
+const state = { on: [true, false, true, false], L: 8 };
+
+function count(L, on, atLeast) {
+  const gs = GROUPS.filter((_, i) => on[i]), n = gs.reduce((a, g) => a + g.chars.length, 0);
+  if (!atLeast) return BigInt(n) ** BigInt(L);
+  let total = 0n;
+  for (let m = 0; m < 1 << gs.length; m++) {
+    let excl = 0, k = 0;
+    gs.forEach((g, i) => { if (m >> i & 1) { excl += g.chars.length; k++; } });
+    total += (k % 2 ? -1n : 1n) * BigInt(n - excl) ** BigInt(L);
+  }
+  return total;
+}
+const log2B = b => { if (b <= 0n) return -Infinity; const s = b.toString(16); return (s.length - 1) * 4 + Math.log2(parseInt(s[0], 16) + (s.length > 1 ? parseInt(s.slice(1, 13).padEnd(12, "0"), 16) / 16 ** 12 : 0)); };
+function human(sec) {
+  if (!isFinite(sec)) return "∞";
+  if (sec < 1) return sec < 1e-3 ? "bir zumda" : (sec * 1000).toFixed(0) + " ms";
+  const U = [["yil", 31557600], ["kun", 86400], ["soat", 3600], ["daqiqa", 60], ["soniya", 1]];
+  for (const [n, s] of U) if (sec >= s) {
+    const v = sec / s;
+    if (n === "yil" && v >= 1e6) { const e = Math.floor(Math.log10(v)); return (v / 10 ** e).toFixed(1).replace(".", ",") + "·10" + sup(e) + " yil"; }
+    return (v < 10 ? v.toFixed(1).replace(".", ",") : fmt(Math.round(v))) + " " + n;
+  }
+}
+const totalOf = (L, on, atLeast, upTo) => { if (!upTo) return count(L, on, atLeast); let s = 0n; for (let l = 1; l <= L; l++) s += count(l, on, atLeast); return s; };
+
+/* ---------- Boshqaruv ---------- */
+function buildGroups() {
+  $("groups").innerHTML = GROUPS.map((g, i) => `<button data-g="${i}" class="${state.on[i] ? "on" : ""}" aria-pressed="${state.on[i]}"><b>${esc(g.sh)}</b><small>${g.name} · ${g.chars.length} ta</small></button>`).join("");
+}
+$("groups").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const i = +b.dataset.g;
+  if (state.on[i] && state.on.filter(Boolean).length === 1) return;
+  state.on[i] = !state.on[i]; buildGroups(); render();
+});
+$("lenNum").addEventListener("input", e => {
+  const v = +e.target.value;
+  if (!Number.isInteger(v) || v < 1 || v > 32) { $("err").textContent = "1 dan 32 gacha butun son kiriting"; return; }
+  $("err").textContent = ""; state.L = v; render(false);
+});
+$("lenRange").addEventListener("input", e => { state.L = +e.target.value; $("err").textContent = ""; render(); });
+["atLeast", "upTo", "speed"].forEach(id => $(id).addEventListener("input", () => render()));
+["t1", "t2", "t3"].forEach(id => $(id).addEventListener("input", drawTree));
+
+$("genBtn").addEventListener("click", () => {
+  const gs = GROUPS.map((g, i) => ({ ...g, i })).filter(g => state.on[g.i]), all = gs.map(g => g.chars).join("");
+  const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  let pw;
+  for (let t = 0; t < 500; t++) {
+    pw = Array.from({ length: state.L }, () => all[rnd(all.length)]);
+    if (!$("atLeast").checked || gs.every(g => pw.some(c => g.chars.includes(c)))) break;
+  }
+  $("pw").innerHTML = pw.map(c => `<i class="g${GROUPS.findIndex(g => g.chars.includes(c))}">${esc(c)}</i>`).join("");
+});
+
+/* ---------- Grafik ---------- */
+let chartData = [];
+function drawChart() {
+  const at = $("atLeast").checked, up = $("upTo").checked, speed = +$("speed").value;
+  const minL = at ? state.on.filter(Boolean).length : 1;
+  chartData = [];
+  for (let L = 1; L <= 24; L++) { const N = L < minL && !up ? 0n : totalOf(L, state.on, at, up); chartData.push({ L, N, bits: N > 0n ? log2B(N) : 0 }); }
+  barChart($("chart"), {
+    labels: chartData.map(d => d.L), values: chartData.map(d => d.bits), sel: state.L - 1, ymin: 90, xlabel: "Parol uzunligi L",
+    yfmt: v => v.toFixed(0),
+    extra: ({ L, cw, y }) => `<line class="dash" x1="${L}" x2="${L + cw}" y1="${y(80)}" y2="${y(80)}"/><text x="${L + cw - 4}" y="${y(80) - 5}" text-anchor="end">80 bit</text>`
+  });
+  $("chartTitle").textContent = `Entropiya uzunlikka qarab · log₂ N = L · log₂ ${alpha()}${at ? " (shart bilan)" : ""}`;
+}
+const alpha = () => GROUPS.reduce((a, g, i) => a + (state.on[i] ? g.chars.length : 0), 0);
+const ct = tipper($("cWrap"), $("tip"));
+$("chart").addEventListener("mousemove", e => {
+  const i = e.target.dataset && e.target.dataset.i; if (i === undefined) return ct.hide();
+  const d = chartData[i]; ct.show(e, `L=${d.L}: N=${big(d.N)} · ${d.bits.toFixed(1)} bit · ${human(Number(d.N) / 2 / +$("speed").value)}`);
+});
+$("chart").addEventListener("mouseleave", ct.hide);
+$("chart").addEventListener("click", e => { const i = e.target.dataset && e.target.dataset.i; if (i !== undefined) { state.L = +i + 1; render(); } });
+
+/* ---------- Variantlar daraxti ---------- */
+function drawTree() {
+  const k = ["t1", "t2", "t3"].map(id => Math.max(1, Math.min(5, +$(id).value || 1)));
+  const leaves = k[0] * k[1] * k[2], W = 520, H = 230, colX = [30, 170, 310, 450];
+  const cols = ["var(--accent)", "var(--hl)", "var(--ok)"];
+  let g = "", lvl = [[{ y: H / 2 }]];
+  for (let d = 0; d < 3; d++) {
+    const cnt = lvl[d].length * k[d], next = [];
+    for (let i = 0; i < cnt; i++) next.push({ y: 12 + (H - 24) * (cnt === 1 ? .5 : i / (cnt - 1)), p: Math.floor(i / k[d]), c: i % k[d] });
+    next.forEach(nd => g += `<line x1="${colX[d]}" y1="${lvl[d][nd.p].y}" x2="${colX[d + 1]}" y2="${nd.y}"/>`);
+    lvl.push(next);
+  }
+  g += `<circle cx="${colX[0]}" cy="${H / 2}" r="6" style="fill:var(--ink)"/>`;
+  for (let d = 1; d <= 3; d++) lvl[d].forEach(nd => g += `<circle cx="${colX[d]}" cy="${nd.y}" r="${d === 3 ? 3.5 : 5}" style="fill:${cols[d - 1]}"><title>${nd.c + 1}</title></circle>`);
+  ["Futbolka", "Shim", "Tufli"].forEach((t, d) => g += `<text x="${colX[d + 1]}" y="${H + 14}" text-anchor="middle">${t} (${k[d]})</text>`);
+  $("tree").setAttribute("viewBox", `0 0 ${W} ${H + 20}`);
+  $("tree").innerHTML = g;
+  $("treeNote").innerHTML = `Har bir futbolka VA har bir shim VA har bir tufli: <b>${k.join(" × ")} = ${leaves}</b> ta barg (Dekart ko'paytma |X×Y×Z|). ` +
+    `Agar faqat bittasini tanlash kerak bo'lsa (futbolka YOKI shim YOKI tufli): <b>${k.join(" + ")} = ${k[0] + k[1] + k[2]}</b> ta variant.`;
+}
+
+/* ---------- Asosiy ---------- */
+function render(sync = true) {
+  const L = state.L, at = $("atLeast").checked, up = $("upTo").checked, speed = +$("speed").value;
+  if (sync) $("lenNum").value = L;
+  $("lenRange").value = Math.min(L, 24);
+  const gs = GROUPS.filter((_, i) => state.on[i]), n = alpha();
+  const N = totalOf(L, state.on, at, up), Nall = totalOf(L, state.on, false, up), bits = log2B(N);
+  $("kN").textContent = big(N, 13);
+  $("kNL").textContent = `${up ? "1…" + L : L} belgili parollar soni`;
+  $("kAlpha").textContent = n;
+  $("kBits").textContent = N > 0n ? bits.toFixed(1) : "0";
+  $("kTime").textContent = N > 0n ? human(Number(N) / 2 / speed) : "—";
+
+  // Bevosita sanash (kichik holat) bilan tekshirish
+  let brute = null;
+  if (Math.pow(n, L) <= 2e5 && !up) {
+    brute = 0; const all = gs.map(g => g.chars).join(""), idx = new Array(L).fill(0);
+    const total = Math.pow(n, L);
+    for (let t = 0; t < total; t++) {
+      let x = t, ok = true;
+      if (at) { const seen = new Set(); for (let p = 0; p < L; p++) { const c = all[x % n]; x = Math.floor(x / n); seen.add(gs.findIndex(g => g.chars.includes(c))); } ok = seen.size === gs.length; }
+      if (ok) brute++;
+    }
+  }
+  $("verify").innerHTML = `<span class="chip">Formula = ${big(N)}</span>` +
+    (brute !== null ? `<span class="chip ${BigInt(brute) === N ? "ok" : "bad"}">To'liq sanash = ${fmt(brute)} ${BigInt(brute) === N ? "✓" : "✗"}</span>` : `<span class="chip">To'liq sanash: n${sup("L")} > 200 000, o'tkazib yuborildi</span>`) +
+    (at ? `<span class="chip">Shartsiz = ${big(Nall)} · ulush ${(Number(N) / Number(Nall) * 100).toFixed(1)}%</span>` : "");
+
+  drawChart();
+
+  // Ko'paytirish qoidasi
+  $("mulFormula").innerHTML = `n = ${gs.map(g => g.chars.length).join(" + ")} = ${n}  ⟹  N = ${up ? `Σ<sub>l=1..${L}</sub> ${n}<sup>l</sup>` : `${n}<sup>${L}</sup>`}`;
+  let rows = `<tr><th>O'rin</th><th>Variantlar</th><th style="text-align:right">Jamlangan ko'paytma</th></tr>`, acc = 1n;
+  for (let p = 1; p <= Math.min(L, 8); p++) { acc *= BigInt(n); rows += `<tr><td class="mono">${p}</td><td class="mono">${n} ta belgi</td><td class="n">${big(acc)}</td></tr>`; }
+  if (L > 8) rows += `<tr><td class="mono">…</td><td class="mono">yana ${L - 8} ta o'rin</td><td class="n">× ${n}${sup(L - 8)}</td></tr>`;
+  rows += `<tr class="total"><td></td><td>${up ? "Qo'shish: barcha uzunliklar" : `${n}${sup(L)}`}</td><td class="n">${big(Nall)}</td></tr>`;
+  $("mulSteps").innerHTML = rows;
+  $("mulNote").innerHTML = up ? `Uzunlik 1, 2, …, ${L} bo'lgan parollar to'plamlari kesishmaydi, shuning uchun ular <b>qo'shiladi</b> (qo'shish qoidasi): geometrik progressiya yig'indisi ${n}(${n}${sup(L)} − 1)/(${n} − 1).`
+    : `Har bir o'rin uchun tanlov boshqalariga bog'liq emas: "1-o'rin VA 2-o'rin VA …" — ko'paytirish qoidasi. Bu ${L} ta bir xil to'plamning Dekart ko'paytmasi: |Σ${sup("L")}| = |Σ|${sup("L")}.`;
+
+  // Inklyuziya-ekskluziya
+  if (at) {
+    let r2 = `<tr><th>Chiqarilgan guruhlar S</th><th style="text-align:right">(n − n<sub>S</sub>)<sup>L</sup></th></tr>`;
+    for (let m = 0; m < 1 << gs.length; m++) {
+      let ex = 0, names = [], k = 0;
+      gs.forEach((g, i) => { if (m >> i & 1) { ex += g.chars.length; names.push(g.sh); k++; } });
+      const v = BigInt(n - ex) ** BigInt(L);
+      r2 += `<tr><td class="mono">${k % 2 ? "−" : "+"} ${names.length ? "{" + names.join(", ") + "}" : "∅ (hammasi)"}</td><td class="n">${k % 2 ? "−" : "+"}${big(v)} <span style="color:var(--muted)">(${n - ex}${sup(L)})</span></td></tr>`;
+    }
+    r2 += `<tr class="total"><td>Har bir guruhdan kamida bitta${up ? " (L uzunlik uchun)" : ""}</td><td class="n">${big(count(L, state.on, true))}</td></tr>`;
+    $("ieSteps").innerHTML = r2;
+    $("ieNote").innerHTML = `"Kamida bitta raqam" = barchasi − "raqamsiz". Bir nechta shart bo'lsa, ikki marta ayirilganlar qaytariladi: ${2 ** gs.length} ta had. ` +
+      `Shart parollarning <b>${(Number(N) / Number(Nall) * 100).toFixed(1)}%</b> qismini qoldiradi, ya'ni entropiyani atigi ${(log2B(Nall) - bits).toFixed(2)} bit kamaytiradi.`;
+  } else {
+    $("ieSteps").innerHTML = `<tr><td class="mono">Shart yoqilmagan</td></tr>`;
+    $("ieNote").innerHTML = `Chapdagi "har bir tanlangan guruhdan kamida bitta belgi" katakchasini belgilang: hisob shu yerda qadamma-qadam chiqadi.`;
+  }
+
+  // Statistika
+  const yearSec = 31557600;
+  $("stats").innerHTML = `
+    <dt>Alifbo</dt><dd>${gs.map(g => g.sh).join(" + ")} = ${n}</dd>
+    <dt>Bitta belgi</dt><dd>log₂ ${n} = ${Math.log2(n).toFixed(3)} bit</dd>
+    <dt>N</dt><dd>${big(N, 30)}</dd>
+    <dt>Raqamlar soni</dt><dd>${N.toString().length} xonali son</dd>
+    <dt>80 bit uchun kerak</dt><dd>L ≥ ${Math.ceil(80 / Math.log2(n))} belgi</dd>
+    <dt>Eng yomon holat</dt><dd>${human(Number(N) / speed)}</dd>
+    <dt>1 yilda tekshiriladi</dt><dd>${big(BigInt(Math.round(speed * yearSec)))} parol</dd>
+    <dt>Faqat 0–9, L=4</dt><dd>10⁴ = 10 000 (bank PIN-kodi)</dd>`;
+
+  // Jadval
+  let t = `<thead><tr><th>L</th><th>N</th><th>Entropiya</th><th>10³/s</th><th>10¹⁰/s</th><th>10¹³/s</th><th class="l">Kuch</th></tr></thead><tbody>`;
+  chartData.forEach(d => {
+    const lvl = d.bits < 40 ? ["Zaif", "var(--hl)"] : d.bits < 64 ? ["O'rtacha", "var(--muted)"] : d.bits < 80 ? ["Yaxshi", "var(--accent)"] : ["Kuchli", "var(--ok)"];
+    t += `<tr data-i="${d.L - 1}" class="${d.L === L ? "sel" : ""}"><td>${d.L}</td><td>${big(d.N)}</td><td>${d.bits.toFixed(1)}</td>` +
+      [1e3, 1e10, 1e13].map(s => `<td>${d.N > 0n ? human(Number(d.N) / 2 / s) : "—"}</td>`).join("") +
+      `<td class="l"><span class="mini" style="width:${Math.min(120, d.bits)}px;background:${lvl[1]}"></span> ${lvl[0]}</td></tr>`;
+  });
+  $("table").innerHTML = t + "</tbody>";
+}
+$("table").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (tr) { state.L = +tr.dataset.i + 1; render(); } });
+
+buildGroups();
+render();
+drawTree();
+$("genBtn").click();
+}
+</script>
+</body>
+</html>

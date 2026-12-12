@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>DFS Labirint Laboratoriyasi</title>
+<meta name="claude:search" content="Chuqurlikka qidirish (DFS) labirint laboratoriyasi: labirint tasodifiy DFS bilan quriladi va DFS bilan yechiladi. Stek, ko'rilgan va boshi berk kataklar animatsiyada ko'rinadi; DFS topgan yo'l BFS eng qisqa yo'li bilan, qo'shnilar tartibi va qo'shimcha sikllar ta'siri bilan solishtiriladi.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#1b6b8f, #6cc4ea); --accent-soft: light-dark(#d9ecf5, #193747); --bar: light-dark(#a6cfe2, #2e5c72); --hl: light-dark(#d1495b, #f58b98); --hl-soft: light-dark(#f8dfe2, #42242a); }
+svg.maze { width: 100%; height: auto; display: block; background: var(--panel); }
+svg.maze .wall { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; fill: none; }
+svg.maze .bfs { fill: none; stroke: var(--ok); stroke-width: 3; stroke-dasharray: 6 5; stroke-linecap: round; stroke-linejoin: round; }
+svg.maze .dfs { fill: none; stroke: var(--hl); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+svg.maze text { font: 700 12px var(--f-mono); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Graf aylanish algoritmlari · 12-mavzu · DFS — chuqurlikka qidirish</div>
+  <h1>Labirint laboratoriyasi: DFS stek yordamida qanday chuqurlikka kirib, orqaga qaytadi?</h1>
+  <p class="lede">Labirint — graf: kataklar tugunlar, devorsiz o'tishlar qirralar. DFS har doim eng oxirgi ochilgan katakdan davom etadi (stek, LIFO):
+  yo'l berk bo'lsa, orqaga qaytadi. Shu algoritm labirintni <b>quradi</b> ham (tasodifiy DFS ostov daraxti), <b>yechadi</b> ham. Natija BFS ning eng qisqa yo'li bilan solishtiriladi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field"><span class="lbl">O'lcham (qator × ustun)</span><div class="seg" id="sizeSeg"><button data-s="8x12">8×12</button><button data-s="12x18" class="on">12×18</button><button data-s="16x26">16×26</button></div></div>
+    <div class="field">
+      <label for="loops">Qo'shimcha o'tishlar (sikllar): <span id="loopsV" class="mono">10%</span></label>
+      <input type="range" id="loops" min="0" max="30" value="10" style="width:100%">
+    </div>
+    <div class="field"><label for="order">Qo'shnilarni ko'rish tartibi</label>
+      <select id="order"><option value="0">↑ → ↓ ← (yuqoridan, soat yo'nalishida)</option><option value="1">→ ↓ ← ↑ (o'ngdan)</option><option value="2">↓ → ↑ ← (pastdan)</option><option value="r">Tasodifiy</option></select></div>
+    <div class="field"><span class="lbl">Animatsiya</span><div class="seg" id="phaseSeg"><button data-p="solve" class="on">DFS yechish</button><button data-p="gen">Labirint qurilishi</button></div></div>
+    <label class="check"><input type="checkbox" id="showBfs" checked> BFS eng qisqa yo'lini ko'rsatish</label>
+    <div class="field"><label for="speed">Tezlik</label><input type="range" id="speed" min="0" max="950" value="780" style="width:100%" aria-label="Tezlik"></div>
+    <div class="btns"><button class="btn ghost" id="resetBtn">⟲</button><button class="btn ghost" id="prevBtn">←</button><button class="btn ghost" id="nextBtn">→</button><button class="btn acc" id="playBtn">▶ Ishga tushirish</button></div>
+    <button class="btn ghost" id="newBtn" style="margin-top:8px">Yangi labirint</button>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kPath">—</div><div class="l">DFS topgan yo'l (qadam)</div></div>
+      <div class="card kpi"><div class="v" id="kBfs">—</div><div class="l">BFS eng qisqa yo'li</div></div>
+      <div class="card kpi"><div class="v" id="kVis">—</div><div class="l">Ko'rilgan kataklar</div></div>
+      <div class="card kpi"><div class="v" id="kBack">—</div><div class="l">Orqaga qaytishlar · maks. stek</div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h2 id="mazeTitle">Labirint</h2>
+      <svg class="maze" id="maze" role="img" aria-label="Labirint"></svg>
+      <div class="legend"><span style="--c:var(--accent)">Stekdagi kataklar (joriy yo'l)</span><span style="--c:var(--accent-soft)">Ko'rilgan</span><span style="--c:var(--hl-soft)">Boshi berk (stekdan chiqarilgan)</span><span class="dashl">BFS yo'li</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Stek holati (yuqorisi o'ngda)</h2>
+    <div class="tape" id="stack"></div>
+    <p class="note" id="evNote"></p>
+    <pre class="code" style="margin-top:12px"><span class="k">def</span> dfs(start, goal):
+    stack, seen = [start], {start}
+    <span class="k">while</span> stack:
+        u = stack[-1]                  <span class="c"># eng oxirgi ochilgan (LIFO)</span>
+        <span class="k">if</span> u == goal: <span class="k">return</span> stack     <span class="c"># stek = topilgan yo'l</span>
+        v = next((w <span class="k">for</span> w <span class="k">in</span> nbrs(u) <span class="k">if</span> w <span class="k">not in</span> seen), <span class="k">None</span>)
+        <span class="k">if</span> v <span class="k">is None</span>:
+            stack.pop()                <span class="c"># boshi berk — orqaga</span>
+        <span class="k">else</span>:
+            seen.add(v); stack.append(v)</pre>
+  </div>
+  <div class="card">
+    <h2>DFS va BFS: shu labirintda</h2>
+    <table class="steps" id="cmp"></table>
+    <p class="note" id="cmpNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card stats">
+    <h2>Labirint grafi xossalari</h2>
+    <dl id="stats"></dl>
+  </div>
+  <div class="card">
+    <h2>Tasodifiy DFS bilan qurish</h2>
+    <p class="note" style="margin-top:0">Barcha devorlar turgan holatdan boshlanadi. DFS tasodifiy ko'rilmagan qo'shniga o'tib, oradagi devorni buzadi; qo'shni qolmasa orqaga qaytadi.
+    Natija — to'rning <b>ostov daraxti</b>: har ikki katak orasida yagona yo'l, o'tishlar soni = kataklar − 1. "Qo'shimcha o'tishlar" daraxtga sikl qo'shadi —
+    shunda DFS yo'li eng qisqa bo'lmay qoladi, BFS esa doim eng qisqasini topadi.</p>
+    <div class="verify" id="genInfo"></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2 id="logTitle">DFS hodisalari jurnali</h2>
+  <div class="tbl-wrap" style="max-height:360px"><table class="dist" id="log"></table></div>
+</section>
+
+<footer>DFS labirint laboratoriyasi · stek, orqaga qaytish, ostov daraxti · 12-mavzu: Graflarda chuqurlikka qidirish (DFS)</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const DIRS = [[-1, 0, 1, 4], [0, 1, 2, 8], [1, 0, 4, 1], [0, -1, 8, 2]]; // dr, dc, bit, qarama-qarshi bit
+const ORDERS = { 0: [0, 1, 2, 3], 1: [1, 2, 3, 0], 2: [2, 1, 0, 3] };
+const state = { R: 12, C: 18, seed: 7, phase: "solve", maze: null, solve: null };
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function build() {
+  const { R, C } = state, N = R * C, rand = rng(state.seed), walls = new Array(N).fill(15), carves = [];
+  const seen = new Array(N).fill(false), st = [0]; seen[0] = true;
+  while (st.length) {
+    const u = st[st.length - 1], r = Math.floor(u / C), c = u % C;
+    const opts = DIRS.map((d, k) => [r + d[0], c + d[1], k]).filter(([y, x]) => y >= 0 && y < R && x >= 0 && x < C && !seen[y * C + x]);
+    if (!opts.length) { st.pop(); continue; }
+    const [y, x, k] = opts[Math.floor(rand() * opts.length)], v = y * C + x;
+    walls[u] &= ~DIRS[k][2]; walls[v] &= ~DIRS[k][3]; carves.push([u, v, k]); seen[v] = true; st.push(v);
+  }
+  // qo'shimcha o'tishlar
+  const extra = [], pct = +$("loops").value / 100, rand2 = rng(state.seed * 31 + 1);
+  for (let u = 0; u < N; u++) for (const k of [1, 2]) {
+    const r = Math.floor(u / C) + DIRS[k][0], c = u % C + DIRS[k][1];
+    if (r < R && c < C && (walls[u] & DIRS[k][2]) && rand2() < pct) { const v = r * C + c; walls[u] &= ~DIRS[k][2]; walls[v] &= ~DIRS[k][3]; extra.push([u, v, k]); }
+  }
+  state.maze = { walls, carves, extra };
+  solve();
+}
+const nbrs = (walls, u, ord) => { const { R, C } = state, r = Math.floor(u / C), c = u % C; return ord.filter(k => !(walls[u] & DIRS[k][2])).map(k => (r + DIRS[k][0]) * C + c + DIRS[k][1]); };
+function solve() {
+  const { R, C } = state, N = R * C, F = N - 1, walls = state.maze.walls, o = $("order").value, rand = rng(state.seed + 99);
+  const ev = [], seen = new Array(N).fill(false), st = [0]; seen[0] = true; ev.push({ t: "push", c: 0 });
+  while (st.length) {
+    const u = st[st.length - 1]; if (u === F) break;
+    let ord = o === "r" ? [0, 1, 2, 3].sort(() => rand() - .5) : ORDERS[o];
+    const v = nbrs(walls, u, ord).find(w => !seen[w]);
+    if (v === undefined) { st.pop(); ev.push({ t: "pop", c: u }); } else { seen[v] = true; st.push(v); ev.push({ t: "push", c: v }); }
+  }
+  // BFS
+  const dist = new Array(N).fill(-1), par = new Array(N).fill(-1), q = [0]; dist[0] = 0; let bfsVisited = 0;
+  while (q.length) { const u = q.shift(); bfsVisited++; if (u === F) break; for (const v of nbrs(walls, u, [0, 1, 2, 3])) if (dist[v] < 0) { dist[v] = dist[u] + 1; par[v] = u; q.push(v); } }
+  const bpath = []; for (let c = F; c >= 0; c = par[c]) bpath.unshift(c);
+  state.solve = { ev, bpath, bdist: dist[F], bfsVisited, dfsPath: st.slice() };
+  buildLog(); renderStatic();
+  pl.stop(); pl.set(state.phase === "solve" ? Math.round(ev.length * .45) : state.maze.carves.length);
+}
+
+const cs = () => Math.min(40, 760 / state.C);
+const ctr = c => { const s = cs(); return [(c % state.C + .5) * s, (Math.floor(c / state.C) + .5) * s]; };
+function wallPath(walls) {
+  const { R, C } = state, s = cs(); let d = "";
+  for (let u = 0; u < R * C; u++) {
+    const x = (u % C) * s, y = Math.floor(u / C) * s;
+    if (walls[u] & 1) d += `M${x},${y}h${s}`; if (walls[u] & 8) d += `M${x},${y}v${s}`;
+    if (Math.floor(u / C) === R - 1 && walls[u] & 4) d += `M${x},${y + s}h${s}`; if (u % C === C - 1 && walls[u] & 2) d += `M${x + s},${y}v${s}`;
+  }
+  return d;
+}
+function frame(i) {
+  const { R, C } = state, N = R * C, s = cs(), W = C * s, H = R * s;
+  let walls, fill = new Array(N).fill(""), stack = [], back = 0, maxSt = 0, visited = 0, cur = -1, e = null;
+  if (state.phase === "gen") {
+    walls = new Array(N).fill(15); const seen = new Set([0]);
+    state.maze.carves.slice(0, i).forEach(([u, v, k]) => { walls[u] &= ~DIRS[k][2]; walls[v] &= ~DIRS[k][3]; seen.add(v); });
+    if (i >= state.maze.carves.length) state.maze.extra.forEach(([u, v, k]) => { walls[u] &= ~DIRS[k][2]; walls[v] &= ~DIRS[k][3]; });
+    seen.forEach(c => fill[c] = "var(--accent-soft)"); cur = i ? state.maze.carves[i - 1][1] : 0; visited = seen.size;
+  } else {
+    walls = state.maze.walls;
+    const ev = state.solve.ev, inSt = new Set();
+    for (let t = 0; t < i; t++) { e = ev[t]; if (e.t === "push") { stack.push(e.c); visited++; fill[e.c] = "var(--accent-soft)"; } else { stack.pop(); back++; fill[e.c] = "var(--hl-soft)"; } maxSt = Math.max(maxSt, stack.length); }
+    stack.forEach(c => fill[c] = "var(--accent)"); cur = stack[stack.length - 1];
+  }
+  if (cur >= 0) fill[cur] = "var(--hl)";
+  let g = "";
+  fill.forEach((f, c) => { if (f) g += `<rect x="${(c % C) * s}" y="${Math.floor(c / C) * s}" width="${s}" height="${s}" style="fill:${f}"/>`; });
+  if (state.phase === "solve" && $("showBfs").checked && i >= state.solve.ev.length) g += `<polyline class="bfs" points="${state.solve.bpath.map(c => ctr(c).join(",")).join(" ")}"/>`;
+  if (state.phase === "solve" && stack.length > 1) g += `<polyline class="dfs" points="${stack.map(c => ctr(c).join(",")).join(" ")}"/>`;
+  g += `<path class="wall" d="${wallPath(walls)}"/>`;
+  const [sx, sy] = ctr(0), [fx, fy] = ctr(N - 1);
+  g += `<text x="${sx}" y="${sy}">S</text><text x="${fx}" y="${fy}">F</text>`;
+  const svg = $("maze"); svg.setAttribute("viewBox", `-3 -3 ${W + 6} ${H + 6}`); svg.innerHTML = g;
+
+  const rc = c => `(${Math.floor(c / C)},${c % C})`;
+  if (state.phase === "solve") {
+    const done = i >= state.solve.ev.length;
+    $("kPath").textContent = done ? state.solve.dfsPath.length - 1 : `${Math.max(0, stack.length - 1)}…`;
+    $("kVis").textContent = `${visited} / ${N}`;
+    $("kBack").textContent = `${back} · ${maxSt}`;
+    $("stack").innerHTML = stack.length ? (stack.length > 16 ? `<span class="empty">… ${stack.length - 16} ta</span>` : "") + stack.slice(-16).map((c, t, a) => `<span class="${t === a.length - 1 ? "hl" : ""}">${rc(c)}</span>`).join("") : `<span class="empty">bo'sh</span>`;
+    $("evNote").innerHTML = !e ? "Boshlanish: S katak stekka solindi." : e.t === "push" ? `${rc(e.c)} ochildi va stekka qo'shildi (chuqurlik ${stack.length}).` : `${rc(e.c)} dan yo'l yo'q — stekdan chiqarildi (orqaga qaytish № ${back}).` + (done ? " <b>F topildi!</b>" : "");
+    if (done) $("evNote").innerHTML = `<b>F topildi.</b> Stekda qolgan ${state.solve.dfsPath.length} ta katak — S dan F gacha yo'l (${state.solve.dfsPath.length - 1} qadam).`;
+    document.querySelectorAll("#log tr.sel").forEach(t => t.classList.remove("sel"));
+    const tr = document.querySelector(`#log tr[data-i="${i - 1}"]`); if (tr) { tr.classList.add("sel"); }
+    $("mazeTitle").textContent = `Labirint ${R}×${C} · DFS qadam ${i} / ${state.solve.ev.length}`;
+  } else {
+    $("kVis").textContent = `${visited} / ${N}`;
+    $("mazeTitle").textContent = `Labirint qurilishi · ${i} / ${state.maze.carves.length} devor buzildi`;
+    $("evNote").textContent = i < state.maze.carves.length ? `Tasodifiy DFS ${rc(cur)} katakda: keyingi ko'rilmagan qo'shnigacha devor buziladi.` : "Labirint tayyor: har bir katakka yagona yo'l bor (ostov daraxti).";
+  }
+}
+function renderStatic() {
+  const { R, C } = state, N = R * C, sv = state.solve, m = state.maze;
+  $("kBfs").textContent = sv.bdist;
+  const pushes = sv.ev.filter(e => e.t === "push").length, pops = sv.ev.length - pushes;
+  let deadEnds = 0, edges = 0; for (let u = 0; u < N; u++) { const k = 4 - [1, 2, 4, 8].filter(b => m.walls[u] & b).length; if (k === 1) deadEnds++; edges += k; }
+  edges /= 2;
+  $("cmp").innerHTML = `<tr><th></th><th>DFS</th><th>BFS</th></tr>
+    <tr><td>Tuzilma</td><td class="mono">stek (LIFO)</td><td class="mono">navbat (FIFO)</td></tr>
+    <tr><td>Ko'rilgan kataklar</td><td class="n">${pushes}</td><td class="n">${sv.bfsVisited}</td></tr>
+    <tr><td>Topilgan yo'l</td><td class="n">${sv.dfsPath.length - 1}</td><td class="n">${sv.bdist}</td></tr>
+    <tr><td>Eng qisqami?</td><td>${sv.dfsPath.length - 1 === sv.bdist ? "ha (bu labirintda)" : "yo'q"}</td><td>har doim</td></tr>
+    <tr><td>Orqaga qaytishlar</td><td class="n">${pops}</td><td class="n">—</td></tr>
+    <tr><td>Murakkablik</td><td class="mono">O(V + E)</td><td class="mono">O(V + E)</td></tr>`;
+  $("cmpNote").innerHTML = m.extra.length ? `Labirintda ${m.extra.length} ta qo'shimcha o'tish bor (sikllar), shuning uchun yo'llar ko'p: DFS birinchi topganini qaytaradi${sv.dfsPath.length - 1 > sv.bdist ? `, u eng qisqasidan ${sv.dfsPath.length - 1 - sv.bdist} qadam uzun` : ""}.`
+    : `Sikllarsiz labirint (daraxt) da S dan F gacha yo'l yagona, shuning uchun DFS ham, BFS ham aynan bitta yo'lni topadi — farq faqat ko'rilgan kataklar sonida.`;
+  $("stats").innerHTML = `
+    <dt>Tugunlar (kataklar)</dt><dd>${N}</dd>
+    <dt>Qirralar (o'tishlar)</dt><dd>${edges} = ${N - 1} (daraxt) + ${m.extra.length} (qo'shimcha)</dd>
+    <dt>Siklomatik son</dt><dd>|E| − |V| + 1 = ${edges - N + 1}</dd>
+    <dt>Boshi berk kataklar</dt><dd>${deadEnds} ta (daraja = 1)</dd>
+    <dt>DFS daraxti qirralari</dt><dd>${pushes - 1} ta (ko'rilgan − 1)</dd>
+    <dt>Qo'shnilar tartibi</dt><dd>${$("order").selectedOptions[0].textContent}</dd>`;
+  $("genInfo").innerHTML = `<span class="chip">Buzilgan devorlar: ${m.carves.length} = ${N} − 1</span><span class="chip">Qo'shimcha o'tishlar: ${m.extra.length}</span><span class="chip">Urug' (seed): ${state.seed}</span>`;
+}
+function buildLog() {
+  const { C } = state, ev = state.solve.ev; let depth = 0;
+  $("log").innerHTML = `<thead><tr><th>#</th><th class="l">Hodisa</th><th class="l">Katak</th><th>Stek chuqurligi</th></tr></thead><tbody>` +
+    ev.map((e, t) => { depth += e.t === "push" ? 1 : -1; return `<tr data-i="${t}"><td>${t + 1}</td><td class="l">${e.t === "push" ? "push (ochildi)" : "pop (orqaga)"}</td><td class="l">(${Math.floor(e.c / C)},${e.c % C})</td><td>${depth}</td></tr>`; }).join("") + "</tbody>";
+  $("logTitle").textContent = `DFS hodisalari jurnali · ${ev.length} ta`;
+}
+$("log").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (tr && state.phase === "solve") { pl.stop(); pl.set(+tr.dataset.i + 1); } });
+
+const count = () => state.phase === "solve" ? state.solve.ev.length : state.maze.carves.length;
+const pl = player({ count, step: frame, speed: () => 1000 - +$("speed").value, onState: p => $("playBtn").textContent = p ? "⏸ Pauza" : "▶ Ishga tushirish" });
+$("playBtn").addEventListener("click", () => pl.play());
+$("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
+$("prevBtn").addEventListener("click", () => pl.prev());
+$("resetBtn").addEventListener("click", () => pl.reset());
+$("speed").addEventListener("input", () => { if (pl.playing) { pl.stop(); pl.play(); } });
+$("newBtn").addEventListener("click", () => { state.seed = 1 + Math.floor(Math.random() * 99999); build(); });
+$("sizeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; [state.R, state.C] = b.dataset.s.split("x").map(Number); document.querySelectorAll("#sizeSeg button").forEach(x => x.classList.toggle("on", x === b)); build(); });
+$("phaseSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.phase = b.dataset.p; document.querySelectorAll("#phaseSeg button").forEach(x => x.classList.toggle("on", x === b)); pl.stop(); pl.set(state.phase === "gen" ? 0 : Math.round(state.solve.ev.length * .45)); });
+$("loops").addEventListener("input", () => { $("loopsV").textContent = $("loops").value + "%"; build(); });
+$("order").addEventListener("change", solve);
+$("showBfs").addEventListener("change", () => pl.set(pl.i));
+
+build();
+}
+</script>
+</body>
+</html>

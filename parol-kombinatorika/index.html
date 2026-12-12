@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+<title>Parol Laboratoriyasi</title>
+<meta name="claude:search" content="Parollar sonini qo'shish va ko'paytirish qoidalari bilan hisoblaydigan laboratoriya. Alifbo, uzunlik va 'kamida bitta raqam' kabi shartlar tanlanadi; parollar soni, entropiya va brute-force vaqti, inklyuziya-ekskluziya qadamlari va variantlar daraxti ko'rsatiladi.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: light-dark(#f6f5f1, #12161b);
+  --panel: light-dark(#ffffff, #1a2027);
+  --ink: light-dark(#1d232b, #e6e9ed);
+  --muted: light-dark(#5f6b78, #95a1ae);
+  --line: light-dark(#e2dfd6, #2c343e);
+  --grid: light-dark(#ecebe5, #242b34);
+  --accent: light-dark(#2456a6, #7aa7ec);
+  --accent-soft: light-dark(#dfe8f6, #22324a);
+  --hl: light-dark(#c8572b, #f08a5d);
+  --hl-soft: light-dark(#f8e4da, #3d2a22);
+  --ok: light-dark(#2f7d4f, #6cc08f);
+  --ok-soft: light-dark(#dcefe3, #1f3529);
+  --bar: light-dark(#9db4d8, #3f5c86);
+  --shadow: 0 1px 2px rgba(20, 30, 40, .06), 0 4px 16px rgba(20, 30, 40, .05);
+  --f-display: "IBM Plex Serif", Georgia, serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
+}
+:root[data-theme="dark"] { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
+:root[data-theme="light"] { color-scheme: light; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; overflow-x: clip; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mono { font-family: var(--f-mono); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 26px; }
+.eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: clamp(26px, 4vw, 38px); margin: 6px 0 8px; line-height: 1.15; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 780px; margin: 0; }
+h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; box-shadow: var(--shadow); min-width: 0; }
+.grid { display: grid; gap: 18px; }
+.top { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); }
+.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 860px) { .top, .two, .three { grid-template-columns: minmax(0, 1fr); } }
+section { margin-top: 18px; }
+
+/* Masala sharti */
+.problem { font-size: 15px; margin: 0 0 16px; padding: 12px 14px; background: var(--accent-soft); border-radius: 8px; }
+.problem b { color: var(--accent); }
+
+/* Boshqaruv */
+.field { margin-bottom: 18px; }
+.field > label, .field > .lbl { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+input[type=number], input[type=text], select, textarea {
+  font: 600 22px var(--f-mono); padding: 6px 8px; text-align: center; width: 90px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+input[type=text], textarea { font-size: 16px; width: 100%; text-align: left; }
+select { font-size: 15px; width: 100%; text-align: left; padding: 8px 10px; }
+textarea { font: 14px/1.5 var(--f-mono); resize: vertical; min-height: 80px; }
+input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+.range-lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.err { color: var(--hl); font-size: 13px; min-height: 20px; margin-top: 4px; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex-wrap: wrap; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--ink); padding: 8px 6px; font: inherit; font-size: 14px; cursor: pointer; border-right: 1px solid var(--line); min-height: 38px; }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--accent); color: var(--panel); font-weight: 600; }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.presets button {
+  border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 99px;
+  padding: 5px 12px; font: 13px var(--f-mono); cursor: pointer; min-height: 32px;
+}
+.presets button.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.btn {
+  width: 100%; border: 0; border-radius: 8px; padding: 11px 14px; font: 600 15px var(--f-body);
+  background: var(--ink); color: var(--panel); cursor: pointer; min-height: 42px;
+}
+.btn:hover { opacity: .9; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+.btn.acc { background: var(--accent); color: var(--panel); }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btns .btn { width: auto; flex: 1; min-width: 96px; }
+
+/* KPI */
+.kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi { padding: 16px; }
+.kpi .v { font-family: var(--f-mono); font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.kpi .l { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.kpi.main { background: var(--hl-soft); border-color: transparent; }
+.kpi.main .v { color: var(--hl); }
+.verify { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.chip { font: 12px var(--f-mono); padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.chip.bad { background: var(--hl-soft); color: var(--hl); }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+
+/* Grafik */
+.chart-wrap { position: relative; overflow-x: auto; }
+svg.chart { width: 100%; min-width: 480px; height: auto; display: block; }
+svg.chart text { font-family: var(--f-mono); font-size: 11px; fill: var(--muted); }
+svg.chart .bar { fill: var(--bar); cursor: pointer; transition: fill .15s; }
+svg.chart .bar:hover { fill: var(--accent); }
+svg.chart .bar.sel { fill: var(--hl); }
+svg.chart .gl { stroke: var(--grid); }
+svg.chart .ax { stroke: var(--line); }
+svg.chart .ln { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+svg.chart .ln2 { fill: none; stroke: var(--hl); stroke-width: 2; }
+svg.chart .dash { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .6; }
+svg.chart .area { fill: var(--accent); opacity: .08; }
+svg.chart .pt { fill: var(--hl); stroke: var(--panel); stroke-width: 2; }
+svg.chart .emp { fill: var(--ok); }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; background: var(--c); }
+.legend .line::before { height: 3px; width: 14px; vertical-align: 3px; }
+.legend .dashl::before { height: 0; border-top: 2px dashed var(--ink); border-radius: 0; vertical-align: 3px; background: none; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); padding: 6px 10px; border-radius: 6px;
+  font: 12px var(--f-mono); white-space: nowrap; transform: translate(-50%, -115%); opacity: 0; transition: opacity .1s; z-index: 5;
+}
+
+/* Formula */
+.formula {
+  font-family: var(--f-display); font-style: italic; font-size: 17px; text-align: center;
+  padding: 14px; background: var(--accent-soft); border-radius: 8px; margin-bottom: 14px; overflow-x: auto;
+}
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; }
+.frac span:first-child { border-bottom: 1.5px solid currentColor; padding: 0 6px; }
+.steps { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.steps td, .steps th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.steps th { font-size: 12px; color: var(--muted); font-weight: 500; }
+.steps td.n { text-align: right; font-family: var(--f-mono); }
+.steps td.nw { white-space: nowrap; }
+.steps tr.total td { border-bottom: 0; font-weight: 700; }
+.steps tr.cur td { background: var(--hl-soft); }
+.note { font-size: 13px; color: var(--muted); margin: 12px 0 0; max-width: 75ch; }
+.note b { color: var(--ink); }
+pre.code {
+  margin: 0; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  font: 13px/1.6 var(--f-mono); overflow-x: auto; color: var(--ink);
+}
+pre.code .k { color: var(--accent); font-weight: 600; }
+pre.code .c { color: var(--muted); font-style: italic; }
+pre.code .hl { background: var(--hl-soft); color: var(--hl); border-radius: 3px; }
+
+/* Ro'yxat / jadval */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar input[type=text] { width: auto; flex: 1; min-width: 180px; font-size: 14px; padding: 8px 10px; }
+.toolbar .count { font: 13px var(--f-mono); color: var(--muted); }
+.tbl-wrap { overflow: auto; max-height: 560px; border: 1px solid var(--line); border-radius: 8px; }
+table.dist { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.dist th, table.dist td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+table.dist th { color: var(--muted); font-weight: 500; font-size: 12px; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+table.dist td.l, table.dist th.l { text-align: left; }
+table.dist td.c, table.dist th.c { text-align: center; }
+table.dist td { font-family: var(--f-mono); }
+table.dist tr[data-i] { cursor: pointer; }
+table.dist tbody tr:hover td { background: var(--accent-soft); }
+table.dist tr.sel td { background: var(--hl-soft); font-weight: 600; }
+.mini { display: inline-block; height: 8px; background: var(--bar); border-radius: 2px; vertical-align: middle; }
+tr.sel .mini { background: var(--hl); }
+
+.stats dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 14px; }
+.stats dt { color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Matritsa */
+table.mat { border-collapse: collapse; font: 13px var(--f-mono); margin: 0 auto; font-variant-numeric: tabular-nums; }
+table.mat td, table.mat th { width: 34px; height: 30px; text-align: center; border: 1px solid var(--line); }
+table.mat th { color: var(--muted); font-weight: 500; background: var(--bg); }
+table.mat td.nz { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+table.mat td.sel { background: var(--hl); color: var(--panel); }
+table.mat td { cursor: pointer; }
+
+/* Navbat / stek */
+.tape { display: flex; gap: 6px; flex-wrap: wrap; min-height: 34px; align-items: center; }
+.tape span { font: 600 13px var(--f-mono); padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+.tape span.hl { background: var(--hl); color: var(--panel); }
+.tape .empty { background: transparent; color: var(--muted); font-weight: 400; padding: 4px 0; }
+.log { max-height: 260px; overflow: auto; font: 13px/1.6 var(--f-mono); margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; list-style: none; }
+.log li { padding: 1px 0; color: var(--muted); }
+.log li.cur { color: var(--hl); font-weight: 600; }
+
+/* Graf */
+svg.graph { width: 100%; height: auto; display: block; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+svg.graph .nd { cursor: pointer; }
+svg.graph .nd circle { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6; transition: fill .2s; }
+svg.graph .nd text { font: 600 13px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+svg.graph .nd .tag { font: 600 11px var(--f-mono); fill: var(--hl); }
+svg.graph .nd.soft circle { fill: var(--accent-soft); stroke: var(--accent); }
+svg.graph .nd.on circle { fill: var(--accent); stroke: var(--accent); }
+svg.graph .nd.on > text:not(.tag) { fill: var(--panel); }
+svg.graph .nd.hl circle { fill: var(--hl); stroke: var(--hl); }
+svg.graph .nd.hl > text:not(.tag) { fill: var(--panel); }
+svg.graph .nd.sel circle { stroke: var(--hl); stroke-width: 3.5; }
+svg.graph .ed { stroke: var(--muted); stroke-width: 2; fill: none; opacity: .75; }
+svg.graph .ed.on { stroke: var(--accent); stroke-width: 4; opacity: 1; }
+svg.graph .ed.hl { stroke: var(--hl); stroke-width: 4.5; opacity: 1; }
+svg.graph .ed.dim { opacity: .2; }
+svg.graph .ehit { stroke: transparent; stroke-width: 14; fill: none; cursor: pointer; }
+svg.graph .wl rect { fill: var(--panel); stroke: var(--line); }
+svg.graph .wl text { font: 600 11px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+svg.graph .wl.hl text { fill: var(--hl); }
+svg.graph .bgtxt { font: 12px var(--f-body); fill: var(--muted); }
+.gmodes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.gmodes .seg { flex: none; }
+.gmodes .seg button { padding: 6px 12px; }
+
+footer { margin-top: 36px; color: var(--muted); font-size: 12px; text-align: center; }
+footer a { color: var(--accent); }
+
+:root { --accent: light-dark(#1f5f8b, #6fb3e0); --accent-soft: light-dark(#dcebf5, #1c3346); --bar: light-dark(#a7c7de, #2f5878); }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.toggles button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 8px 10px; text-align: left; cursor: pointer; font: 14px var(--f-body); min-height: 44px; }
+.toggles button b { display: block; font: 600 15px var(--f-mono); }
+.toggles button small { color: var(--muted); }
+.toggles button.on { border-color: var(--accent); background: var(--accent-soft); }
+.toggles button.on b { color: var(--accent); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.pw { font: 600 20px var(--f-mono); padding: 10px 12px; background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; overflow-wrap: anywhere; min-height: 48px; margin-top: 10px; }
+.pw i { font-style: normal; }
+.pw .g0 { color: var(--ink); } .pw .g1 { color: var(--accent); } .pw .g2 { color: var(--hl); } .pw .g3 { color: var(--ok); }
+svg.tree { width: 100%; height: auto; display: block; }
+svg.tree line { stroke: var(--line); stroke-width: 1.2; }
+svg.tree circle { stroke: var(--panel); stroke-width: 1.5; }
+svg.tree text { font: 11px var(--f-mono); fill: var(--muted); }
+.cnt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.cnt label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+.cnt input { width: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Kombinatorika · 2-mavzu · Kiberxavfsizlik tatbiqi</div>
+  <h1>Parol laboratoriyasi: nechta parol bor va uni brute-force bilan buzish qancha vaqt oladi?</h1>
+  <p class="lede">Belgilar guruhlari bir-biri bilan kesishmaydi, shuning uchun alifbo hajmi <b>qo'shish qoidasi</b> bilan topiladi.
+  Har bir o'ringa belgi mustaqil tanlanadi, shuning uchun parollar soni <b>ko'paytirish qoidasi</b> bilan topiladi. "Kamida bitta raqam" kabi shartlar
+  to'ldiruvchi va inklyuziya-ekskluziya formulasi bilan hisoblanadi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field">
+      <span class="lbl">Belgilar guruhlari (YOKI → qo'shish)</span>
+      <div class="toggles" id="groups"></div>
+    </div>
+    <div class="field">
+      <label for="lenNum">Parol uzunligi (L)</label>
+      <div class="row">
+        <input type="number" id="lenNum" min="1" max="32" value="8">
+        <input type="range" id="lenRange" min="1" max="24" value="8" aria-label="Uzunlik">
+      </div>
+      <div class="err" id="err"></div>
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" id="atLeast"> Har bir tanlangan guruhdan kamida bitta belgi</label>
+      <label class="check"><input type="checkbox" id="upTo"> Uzunlik 1 dan L gacha bo'lishi mumkin</label>
+    </div>
+    <div class="field">
+      <label for="speed">Hujumchi tezligi</label>
+      <select id="speed">
+        <option value="1e3">10³ / s — onlayn forma (cheklovli)</option>
+        <option value="1e6">10⁶ / s — oddiy kompyuter</option>
+        <option value="1e10" selected>10¹⁰ / s — GPU (offlayn xesh)</option>
+        <option value="1e13">10¹³ / s — GPU klaster</option>
+      </select>
+    </div>
+    <button class="btn" id="genBtn">Tasodifiy parol yaratish</button>
+    <div class="pw" id="pw" aria-live="polite"></div>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kN">—</div><div class="l" id="kNL">Mumkin bo'lgan parollar</div></div>
+      <div class="card kpi"><div class="v" id="kAlpha">—</div><div class="l">Alifbo hajmi n</div></div>
+      <div class="card kpi"><div class="v" id="kBits">—</div><div class="l">Entropiya, bit (log₂ N)</div></div>
+      <div class="card kpi"><div class="v" id="kTime">—</div><div class="l">O'rtacha buzish vaqti (N/2)</div></div>
+    </div>
+    <div class="verify" id="verify"></div>
+    <div class="card" style="margin-top:18px">
+      <h2 id="chartTitle">Entropiya uzunlikka qarab</h2>
+      <div class="chart-wrap" id="cWrap">
+        <svg class="chart" id="chart" role="img" aria-label="Entropiya uzunlikka qarab"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="legend"><span style="--c:var(--bar)">Entropiya, bit</span><span style="--c:var(--hl)">Tanlangan uzunlik</span><span class="dashl">80 bit — tavsiya etilgan chegara</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Ko'paytirish qoidasi: o'rinma-o'rin</h2>
+    <div class="formula" id="mulFormula"></div>
+    <table class="steps" id="mulSteps"></table>
+    <p class="note" id="mulNote"></p>
+  </div>
+  <div class="card">
+    <h2>"Kamida bittadan": inklyuziya–ekskluziya</h2>
+    <div class="formula">N = Σ<sub>S ⊆ guruhlar</sub> (−1)<sup>|S|</sup> · (n − n<sub>S</sub>)<sup>L</sup></div>
+    <table class="steps" id="ieSteps"></table>
+    <p class="note" id="ieNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Variantlar daraxti va Dekart ko'paytma</h2>
+    <div class="cnt">
+      <div><label for="t1">Futbolka</label><input type="number" id="t1" min="1" max="5" value="3"></div>
+      <div><label for="t2">Shim</label><input type="number" id="t2" min="1" max="5" value="2"></div>
+      <div><label for="t3">Tufli</label><input type="number" id="t3" min="1" max="5" value="2"></div>
+    </div>
+    <svg class="tree" id="tree" role="img" aria-label="Variantlar daraxti"></svg>
+    <p class="note" id="treeNote"></p>
+  </div>
+  <div class="card stats">
+    <h2>Tahlil</h2>
+    <dl id="stats"></dl>
+    <p class="note">Uzunlikni 1 taga oshirish N ni <b>n marta</b> ko'paytiradi, alifboni kengaytirish esa faqat asosni oshiradi.
+    Shuning uchun uzun parol (L) qisqa, lekin murakkab paroldan kuchliroq: log₂ N = L · log₂ n.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>To'liq jadval: uzunlik bo'yicha</h2>
+  <div class="tbl-wrap"><table class="dist" id="table"></table></div>
+</section>
+
+<footer>Parol laboratoriyasi · qo'shish va ko'paytirish qoidalari · 2-mavzu: Kombinatorika haqida umumiy tushuncha</footer>
+</div>
+
+<script>
+/* ===== Umumiy yordamchilar (barcha laboratoriyalar uchun) ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = x => (typeof x === "bigint" ? x : Number(x)).toLocaleString("ru-RU").replace(/[  ]/g, " ");
+const fmtPct = (p, d = 2) => (p * 100).toFixed(d) + "%";
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹", SUB = "₀₁₂₃₄₅₆₇₈₉";
+const sup = s => String(s).replace(/[\d-]/g, d => d === "-" ? "⁻" : SUP[d]);
+const sub = s => String(s).replace(/\d/g, d => SUB[d]);
+const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+const gcdB = (a, b) => { a = a < 0n ? -a : a; while (b) [a, b] = [b, a % b]; return a; };
+function factB(n) { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; }
+function binomB(n, k) {
+  if (k < 0 || k > n) return 0n;
+  k = Math.min(k, n - k); let r = 1n;
+  for (let i = 1; i <= k; i++) r = r * BigInt(n - k + i) / BigInt(i);
+  return r;
+}
+/* Katta sonni qisqa ko'rinishda: 12 345 yoki 1,23·10¹⁸ */
+function big(x, lim = 15) {
+  const s = (typeof x === "bigint" ? (x < 0n ? -x : x) : Math.abs(Math.round(x))).toString();
+  if (s.length <= lim) return fmt(x);
+  return (x < 0 ? "−" : "") + s[0] + "," + s.slice(1, 3) + "·10" + sup(s.length - 1);
+}
+function niceTicks(max, n = 5) {
+  if (!(max > 0)) return { top: 1, step: .2 };
+  const raw = max / n, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+  return { top: Math.ceil(max / step - 1e-9) * step, step };
+}
+/* Tooltip: wrap — position:relative konteyner */
+function tipper(wrap, tip) {
+  return {
+    show(e, text) {
+      const r = wrap.getBoundingClientRect();
+      tip.style.left = (e.clientX - r.left + wrap.scrollLeft) + "px";
+      tip.style.top = (e.clientY - r.top) + "px";
+      tip.textContent = text; tip.style.opacity = 1;
+    },
+    hide() { tip.style.opacity = 0; }
+  };
+}
+/* Ustunli diagramma. o: {labels, values, sel, W, H, yfmt, xlabel, cls(i), extra(x,y,geom)} */
+function barChart(svg, o) {
+  const W = o.W || 760, H = o.H || 280, L = o.L || 54, R = 12, T = 14, B = o.xlabel ? 38 : 26;
+  const cw = W - L - R, ch = H - T - B, k = o.values.length, bw = cw / Math.max(1, k);
+  const vmax = Math.max(o.ymin || 0, ...o.values.map(Number).filter(isFinite));
+  const { top, step } = niceTicks(vmax || 1);
+  const y = v => T + ch - v / top * ch, yfmt = o.yfmt || (v => fmt(+v.toPrecision(6)));
+  let g = "";
+  for (let v = 0; v <= top + 1e-9; v += step)
+    g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${yfmt(v)}</text>`;
+  const every = Math.ceil(k / (o.maxLabels || 24));
+  o.values.forEach((v, i) => {
+    const pad = Math.min(4, bw * .15), h = Math.max(0, y(0) - y(v));
+    g += `<rect class="bar ${i === o.sel ? "sel" : ""} ${o.cls ? o.cls(i) : ""}" data-i="${i}" x="${L + i * bw + pad}" y="${y(0) - h}" width="${Math.max(1, bw - 2 * pad)}" height="${h}" rx="2"/>`;
+    if (i % every === 0 || i === o.sel)
+      g += `<text x="${L + (i + .5) * bw}" y="${H - B + 15}" text-anchor="middle" ${i === o.sel ? 'style="fill:var(--hl);font-weight:600"' : ""}>${esc(o.labels[i])}</text>`;
+  });
+  g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
+  if (o.xlabel) g += `<text x="${L + cw / 2}" y="${H - 3}" text-anchor="middle">${esc(o.xlabel)}</text>`;
+  if (o.extra) g += o.extra({ L, T, cw, ch, bw, y, x: i => L + (i + .5) * bw, top });
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+}
+
+/* ===== Graf chizish va muharrir =====
+   G = { pos: [[x,y],...], labels: [...], edges: [{u,v,w}], directed: bool }
+   o = { nodeCls(i), edgeCls(j), tag(i), weights: bool, W, H } */
+const NR = 17;
+function drawGraph(svg, G, o = {}) {
+  const W = o.W || 760, H = o.H || 400;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let g = `<defs>${["muted", "accent", "hl"].map(c => `<marker id="ar-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--${c})"/></marker>`).join("")}</defs>`;
+  if (!G.pos.length && o.empty) g += `<text class="bgtxt" x="${W / 2}" y="${H / 2}" text-anchor="middle">${esc(o.empty)}</text>`;
+  const groups = {};
+  G.edges.forEach((e, j) => { const key = Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v); (groups[key] = groups[key] || []).push(j); });
+  let labels = "";
+  G.edges.forEach((e, j) => {
+    const cls = o.edgeCls ? o.edgeCls(j) : "";
+    const col = /\bhl\b/.test(cls) ? "hl" : /\bon\b/.test(cls) ? "accent" : "muted";
+    const [x1, y1] = G.pos[e.u], [x2, y2] = G.pos[e.v];
+    let d, lx, ly;
+    if (e.u === e.v) {
+      d = `M${x1 - 8},${y1 - NR + 3} C${x1 - 30},${y1 - 62} ${x1 + 30},${y1 - 62} ${x1 + 8},${y1 - NR + 3}`;
+      lx = x1; ly = y1 - 52;
+    } else {
+      const grp = groups[Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v)], m = grp.length, idx = grp.indexOf(j);
+      let off = m > 1 ? (idx - (m - 1) / 2) * 30 : 0;
+      if (e.u > e.v) off = -off; // normal yo'nalishini bir xil qilish
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+      const cx = (x1 + x2) / 2 + nx * off * 2, cy = (y1 + y2) / 2 + ny * off * 2;
+      // uchlarni tugun chegarasigacha qisqartirish
+      const a1 = Math.atan2(cy - y1, cx - x1), a2 = Math.atan2(cy - y2, cx - x2);
+      const s = G.directed ? NR + 2 : NR;
+      const sx = x1 + Math.cos(a1) * NR, sy = y1 + Math.sin(a1) * NR, ex = x2 + Math.cos(a2) * s, ey = y2 + Math.sin(a2) * s;
+      d = `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+      lx = (x1 + x2) / 2 + nx * off; ly = (y1 + y2) / 2 + ny * off;
+    }
+    g += `<path class="ed ${cls}" d="${d}" ${G.directed ? `marker-end="url(#ar-${col})"` : ""}/><path class="ehit" data-e="${j}" d="${d}"/>`;
+    if (o.weights && e.w !== undefined) {
+      const t = String(e.w), wdt = 8 + t.length * 7;
+      labels += `<g class="wl ${col === "hl" ? "hl" : ""}" data-e="${j}"><rect x="${lx - wdt / 2}" y="${ly - 9}" width="${wdt}" height="18" rx="4"/><text x="${lx}" y="${ly}">${esc(t)}</text></g>`;
+    }
+  });
+  g += labels;
+  G.pos.forEach(([x, y], i) => {
+    const tag = o.tag ? o.tag(i) : "";
+    let tx = x, ty = y - NR - 9;
+    if (tag !== "" && tag !== undefined) {
+      // yorliqni qirralar eng kam bo'lgan yo'nalishga qo'yish (avval tepaga)
+      const angs = [];
+      G.edges.forEach(e => {
+        if (e.u === e.v) { if (e.u === i) angs.push(-Math.PI / 2); return; }
+        const k = e.u === i ? e.v : e.v === i ? e.u : -1;
+        if (k >= 0) angs.push(Math.atan2(G.pos[k][1] - y, G.pos[k][0] - x));
+      });
+      const cands = [-90, -45, -135, 0, 180, 45, 135, 90].map(a => a * Math.PI / 180);
+      const gap = c => angs.reduce((m, a) => { let d = Math.abs(a - c) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return Math.min(m, d); }, Math.PI);
+      // birinchi yetarlicha bo'sh (≥ 40°) yo'nalish, bo'lmasa eng bo'shi
+      let best = cands.find(c => gap(c) >= 0.7);
+      if (best === undefined) best = cands.reduce((b, c) => gap(c) > gap(b) ? c : b);
+      const r = NR + 10;
+      tx = x + Math.cos(best) * (r + (Math.abs(Math.cos(best)) > 0.3 ? 4 : 0));
+      ty = y + Math.sin(best) * r + (Math.sin(best) > 0.3 ? 2 : 0);
+    }
+    g += `<g class="nd ${o.nodeCls ? o.nodeCls(i) : ""}" data-n="${i}"><circle cx="${x}" cy="${y}" r="${NR}"/><text x="${x}" y="${y}">${esc(G.labels[i])}</text>${tag !== "" && tag !== undefined ? `<text class="tag" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${esc(tag)}</text>` : ""}</g>`;
+  });
+  svg.innerHTML = g;
+}
+/* Muharrir: bo'sh joyni bosish — tugun qo'shish, ikki tugunni ketma-ket bosish — qirra,
+   tugunni sudrash — joyini o'zgartirish, "O'chirish" rejimida bosish — o'chirish.
+   opts: { G, redraw(), changed(), mode(): "edit"|"del", weight(): number|undefined, maxN, allowLoops, multi } */
+function graphEditor(svg, opts) {
+  let drag = null, sel = -1, moved = false;
+  const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
+  const vb = () => svg.viewBox.baseVal;
+  const clamp = ([x, y]) => [Math.max(NR + 2, Math.min(vb().width - NR - 2, x)), Math.max(NR + 2, Math.min(vb().height - NR - 2, y))];
+  const api = { get sel() { return sel; }, clear() { sel = -1; } };
+  svg.addEventListener("pointerdown", e => {
+    const G = opts.G();
+    const nEl = e.target.closest("[data-n]"), eEl = e.target.closest("[data-e]");
+    moved = false;
+    if (nEl) { drag = +nEl.dataset.n; svg.setPointerCapture(e.pointerId); return; }
+    drag = null;
+    if (opts.mode() === "del") {
+      if (eEl) { G.edges.splice(+eEl.dataset.e, 1); sel = -1; opts.changed(); }
+      return;
+    }
+    if (eEl) { if (opts.edgeClick) opts.edgeClick(+eEl.dataset.e); return; }
+    if (opts.noAdd) { sel = -1; opts.redraw(); return; }
+    if (G.pos.length >= (opts.maxN || 26)) return;
+    G.pos.push(clamp(pt(e)));
+    G.labels.push(opts.label ? opts.label(G.pos.length - 1) : String(G.pos.length));
+    sel = -1; opts.changed();
+  });
+  svg.addEventListener("pointermove", e => {
+    if (drag === null) return;
+    const G = opts.G(), p = clamp(pt(e)), o = G.pos[drag];
+    if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 3 || moved) { moved = true; G.pos[drag] = p; opts.redraw(); }
+  });
+  svg.addEventListener("pointerup", () => {
+    if (drag === null) return;
+    const G = opts.G(), i = drag; drag = null;
+    if (moved) return;
+    if (opts.mode() === "del") {
+      G.edges = G.edges.filter(e => e.u !== i && e.v !== i).map(e => ({ ...e, u: e.u > i ? e.u - 1 : e.u, v: e.v > i ? e.v - 1 : e.v }));
+      G.pos.splice(i, 1); G.labels.splice(i, 1);
+      if (opts.relabel) G.labels = G.pos.map((_, k) => opts.label(k));
+      sel = -1; opts.changed(); return;
+    }
+    if (opts.nodeClick && opts.nodeClick(i)) return;
+    if (sel === -1) { sel = i; opts.redraw(); return; }
+    if (sel === i && !opts.allowLoops) { sel = -1; opts.redraw(); return; }
+    const u = sel, v = i;
+    const ex = G.edges.findIndex(e => (e.u === u && e.v === v) || (!G.directed && e.u === v && e.v === u));
+    if (ex >= 0 && !opts.multi) G.edges.splice(ex, 1);
+    else G.edges.push({ u, v, w: opts.weight ? opts.weight() : undefined });
+    sel = -1; opts.changed();
+  });
+  return api;
+}
+/* Doira bo'ylab joylashtirish */
+function circlePos(n, W = 760, H = 400, r) {
+  r = r || Math.min(W, H) / 2 - 40;
+  return Array.from({ length: n }, (_, i) => [W / 2 + r * Math.cos(-Math.PI / 2 + 2 * Math.PI * i / n), H / 2 + r * Math.sin(-Math.PI / 2 + 2 * Math.PI * i / n)].map(v => Math.round(v)));
+}
+const LET = i => i < 26 ? String.fromCharCode(65 + i) : "N" + i;
+function adjList(G) {
+  const A = G.pos.map(() => []);
+  G.edges.forEach((e, j) => { A[e.u].push({ v: e.v, w: e.w, j }); if (!G.directed && e.u !== e.v) A[e.v].push({ v: e.u, w: e.w, j }); });
+  return A;
+}
+/* Qadamli animatsiya boshqaruvchisi */
+function player(o) {
+  // o: {count(), step(i), speed(): ms, onState(playing)}
+  let i = 0, t = null;
+  const api = {
+    get i() { return i; },
+    set(k) { i = Math.max(0, Math.min(o.count(), k)); o.step(i); },
+    next() { if (i < o.count()) api.set(i + 1); else api.stop(); },
+    prev() { api.stop(); api.set(i - 1); },
+    play() { if (t) return api.stop(); if (i >= o.count()) api.set(0); t = setInterval(api.next, o.speed()); o.onState && o.onState(true); },
+    stop() { clearInterval(t); t = null; o.onState && o.onState(false); },
+    reset() { api.stop(); api.set(0); },
+    get playing() { return !!t; }
+  };
+  return api;
+}
+
+{
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String.fromCharCode(a + i)).join("");
+const GROUPS = [
+  { name: "Kichik harflar", sh: "a–z", chars: range(97, 122) },
+  { name: "Katta harflar", sh: "A–Z", chars: range(65, 90) },
+  { name: "Raqamlar", sh: "0–9", chars: range(48, 57) },
+  { name: "Maxsus belgilar", sh: "!@#…", chars: range(33, 47) + range(58, 64) + range(91, 96) + range(123, 126) }
+];
+const state = { on: [true, false, true, false], L: 8 };
+
+function count(L, on, atLeast) {
+  const gs = GROUPS.filter((_, i) => on[i]), n = gs.reduce((a, g) => a + g.chars.length, 0);
+  if (!atLeast) return BigInt(n) ** BigInt(L);
+  let total = 0n;
+  for (let m = 0; m < 1 << gs.length; m++) {
+    let excl = 0, k = 0;
+    gs.forEach((g, i) => { if (m >> i & 1) { excl += g.chars.length; k++; } });
+    total += (k % 2 ? -1n : 1n) * BigInt(n - excl) ** BigInt(L);
+  }
+  return total;
+}
+const log2B = b => { if (b <= 0n) return -Infinity; const s = b.toString(16); return (s.length - 1) * 4 + Math.log2(parseInt(s[0], 16) + (s.length > 1 ? parseInt(s.slice(1, 13).padEnd(12, "0"), 16) / 16 ** 12 : 0)); };
+function human(sec) {
+  if (!isFinite(sec)) return "∞";
+  if (sec < 1) return sec < 1e-3 ? "bir zumda" : (sec * 1000).toFixed(0) + " ms";
+  const U = [["yil", 31557600], ["kun", 86400], ["soat", 3600], ["daqiqa", 60], ["soniya", 1]];
+  for (const [n, s] of U) if (sec >= s) {
+    const v = sec / s;
+    if (n === "yil" && v >= 1e6) { const e = Math.floor(Math.log10(v)); return (v / 10 ** e).toFixed(1).replace(".", ",") + "·10" + sup(e) + " yil"; }
+    return (v < 10 ? v.toFixed(1).replace(".", ",") : fmt(Math.round(v))) + " " + n;
+  }
+}
+const totalOf = (L, on, atLeast, upTo) => { if (!upTo) return count(L, on, atLeast); let s = 0n; for (let l = 1; l <= L; l++) s += count(l, on, atLeast); return s; };
+
+/* ---------- Boshqaruv ---------- */
+function buildGroups() {
+  $("groups").innerHTML = GROUPS.map((g, i) => `<button data-g="${i}" class="${state.on[i] ? "on" : ""}" aria-pressed="${state.on[i]}"><b>${esc(g.sh)}</b><small>${g.name} · ${g.chars.length} ta</small></button>`).join("");
+}
+$("groups").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const i = +b.dataset.g;
+  if (state.on[i] && state.on.filter(Boolean).length === 1) return;
+  state.on[i] = !state.on[i]; buildGroups(); render();
+});
+$("lenNum").addEventListener("input", e => {
+  const v = +e.target.value;
+  if (!Number.isInteger(v) || v < 1 || v > 32) { $("err").textContent = "1 dan 32 gacha butun son kiriting"; return; }
+  $("err").textContent = ""; state.L = v; render(false);
+});
+$("lenRange").addEventListener("input", e => { state.L = +e.target.value; $("err").textContent = ""; render(); });
+["atLeast", "upTo", "speed"].forEach(id => $(id).addEventListener("input", () => render()));
+["t1", "t2", "t3"].forEach(id => $(id).addEventListener("input", drawTree));
+
+$("genBtn").addEventListener("click", () => {
+  const gs = GROUPS.map((g, i) => ({ ...g, i })).filter(g => state.on[g.i]), all = gs.map(g => g.chars).join("");
+  const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
+  let pw;
+  for (let t = 0; t < 500; t++) {
+    pw = Array.from({ length: state.L }, () => all[rnd(all.length)]);
+    if (!$("atLeast").checked || gs.every(g => pw.some(c => g.chars.includes(c)))) break;
+  }
+  $("pw").innerHTML = pw.map(c => `<i class="g${GROUPS.findIndex(g => g.chars.includes(c))}">${esc(c)}</i>`).join("");
+});
+
+/* ---------- Grafik ---------- */
+let chartData = [];
+function drawChart() {
+  const at = $("atLeast").checked, up = $("upTo").checked, speed = +$("speed").value;
+  const minL = at ? state.on.filter(Boolean).length : 1;
+  chartData = [];
+  for (let L = 1; L <= 24; L++) { const N = L < minL && !up ? 0n : totalOf(L, state.on, at, up); chartData.push({ L, N, bits: N > 0n ? log2B(N) : 0 }); }
+  barChart($("chart"), {
+    labels: chartData.map(d => d.L), values: chartData.map(d => d.bits), sel: state.L - 1, ymin: 90, xlabel: "Parol uzunligi L",
+    yfmt: v => v.toFixed(0),
+    extra: ({ L, cw, y }) => `<line class="dash" x1="${L}" x2="${L + cw}" y1="${y(80)}" y2="${y(80)}"/><text x="${L + cw - 4}" y="${y(80) - 5}" text-anchor="end">80 bit</text>`
+  });
+  $("chartTitle").textContent = `Entropiya uzunlikka qarab · log₂ N = L · log₂ ${alpha()}${at ? " (shart bilan)" : ""}`;
+}
+const alpha = () => GROUPS.reduce((a, g, i) => a + (state.on[i] ? g.chars.length : 0), 0);
+const ct = tipper($("cWrap"), $("tip"));
+$("chart").addEventListener("mousemove", e => {
+  const i = e.target.dataset && e.target.dataset.i; if (i === undefined) return ct.hide();
+  const d = chartData[i]; ct.show(e, `L=${d.L}: N=${big(d.N)} · ${d.bits.toFixed(1)} bit · ${human(Number(d.N) / 2 / +$("speed").value)}`);
+});
+$("chart").addEventListener("mouseleave", ct.hide);
+$("chart").addEventListener("click", e => { const i = e.target.dataset && e.target.dataset.i; if (i !== undefined) { state.L = +i + 1; render(); } });
+
+/* ---------- Variantlar daraxti ---------- */
+function drawTree() {
+  const k = ["t1", "t2", "t3"].map(id => Math.max(1, Math.min(5, +$(id).value || 1)));
+  const leaves = k[0] * k[1] * k[2], W = 520, H = 230, colX = [30, 170, 310, 450];
+  const cols = ["var(--accent)", "var(--hl)", "var(--ok)"];
+  let g = "", lvl = [[{ y: H / 2 }]];
+  for (let d = 0; d < 3; d++) {
+    const cnt = lvl[d].length * k[d], next = [];
+    for (let i = 0; i < cnt; i++) next.push({ y: 12 + (H - 24) * (cnt === 1 ? .5 : i / (cnt - 1)), p: Math.floor(i / k[d]), c: i % k[d] });
+    next.forEach(nd => g += `<line x1="${colX[d]}" y1="${lvl[d][nd.p].y}" x2="${colX[d + 1]}" y2="${nd.y}"/>`);
+    lvl.push(next);
+  }
+  g += `<circle cx="${colX[0]}" cy="${H / 2}" r="6" style="fill:var(--ink)"/>`;
+  for (let d = 1; d <= 3; d++) lvl[d].forEach(nd => g += `<circle cx="${colX[d]}" cy="${nd.y}" r="${d === 3 ? 3.5 : 5}" style="fill:${cols[d - 1]}"><title>${nd.c + 1}</title></circle>`);
+  ["Futbolka", "Shim", "Tufli"].forEach((t, d) => g += `<text x="${colX[d + 1]}" y="${H + 14}" text-anchor="middle">${t} (${k[d]})</text>`);
+  $("tree").setAttribute("viewBox", `0 0 ${W} ${H + 20}`);
+  $("tree").innerHTML = g;
+  $("treeNote").innerHTML = `Har bir futbolka VA har bir shim VA har bir tufli: <b>${k.join(" × ")} = ${leaves}</b> ta barg (Dekart ko'paytma |X×Y×Z|). ` +
+    `Agar faqat bittasini tanlash kerak bo'lsa (futbolka YOKI shim YOKI tufli): <b>${k.join(" + ")} = ${k[0] + k[1] + k[2]}</b> ta variant.`;
+}
+
+/* ---------- Asosiy ---------- */
+function render(sync = true) {
+  const L = state.L, at = $("atLeast").checked, up = $("upTo").checked, speed = +$("speed").value;
+  if (sync) $("lenNum").value = L;
+  $("lenRange").value = Math.min(L, 24);
+  const gs = GROUPS.filter((_, i) => state.on[i]), n = alpha();
+  const N = totalOf(L, state.on, at, up), Nall = totalOf(L, state.on, false, up), bits = log2B(N);
+  $("kN").textContent = big(N, 13);
+  $("kNL").textContent = `${up ? "1…" + L : L} belgili parollar soni`;
+  $("kAlpha").textContent = n;
+  $("kBits").textContent = N > 0n ? bits.toFixed(1) : "0";
+  $("kTime").textContent = N > 0n ? human(Number(N) / 2 / speed) : "—";
+
+  // Bevosita sanash (kichik holat) bilan tekshirish
+  let brute = null;
+  if (Math.pow(n, L) <= 2e5 && !up) {
+    brute = 0; const all = gs.map(g => g.chars).join(""), idx = new Array(L).fill(0);
+    const total = Math.pow(n, L);
+    for (let t = 0; t < total; t++) {
+      let x = t, ok = true;
+      if (at) { const seen = new Set(); for (let p = 0; p < L; p++) { const c = all[x % n]; x = Math.floor(x / n); seen.add(gs.findIndex(g => g.chars.includes(c))); } ok = seen.size === gs.length; }
+      if (ok) brute++;
+    }
+  }
+  $("verify").innerHTML = `<span class="chip">Formula = ${big(N)}</span>` +
+    (brute !== null ? `<span class="chip ${BigInt(brute) === N ? "ok" : "bad"}">To'liq sanash = ${fmt(brute)} ${BigInt(brute) === N ? "✓" : "✗"}</span>` : `<span class="chip">To'liq sanash: n${sup("L")} > 200 000, o'tkazib yuborildi</span>`) +
+    (at ? `<span class="chip">Shartsiz = ${big(Nall)} · ulush ${(Number(N) / Number(Nall) * 100).toFixed(1)}%</span>` : "");
+
+  drawChart();
+
+  // Ko'paytirish qoidasi
+  $("mulFormula").innerHTML = `n = ${gs.map(g => g.chars.length).join(" + ")} = ${n}  ⟹  N = ${up ? `Σ<sub>l=1..${L}</sub> ${n}<sup>l</sup>` : `${n}<sup>${L}</sup>`}`;
+  let rows = `<tr><th>O'rin</th><th>Variantlar</th><th style="text-align:right">Jamlangan ko'paytma</th></tr>`, acc = 1n;
+  for (let p = 1; p <= Math.min(L, 8); p++) { acc *= BigInt(n); rows += `<tr><td class="mono">${p}</td><td class="mono">${n} ta belgi</td><td class="n">${big(acc)}</td></tr>`; }
+  if (L > 8) rows += `<tr><td class="mono">…</td><td class="mono">yana ${L - 8} ta o'rin</td><td class="n">× ${n}${sup(L - 8)}</td></tr>`;
+  rows += `<tr class="total"><td></td><td>${up ? "Qo'shish: barcha uzunliklar" : `${n}${sup(L)}`}</td><td class="n">${big(Nall)}</td></tr>`;
+  $("mulSteps").innerHTML = rows;
+  $("mulNote").innerHTML = up ? `Uzunlik 1, 2, …, ${L} bo'lgan parollar to'plamlari kesishmaydi, shuning uchun ular <b>qo'shiladi</b> (qo'shish qoidasi): geometrik progressiya yig'indisi ${n}(${n}${sup(L)} − 1)/(${n} − 1).`
+    : `Har bir o'rin uchun tanlov boshqalariga bog'liq emas: "1-o'rin VA 2-o'rin VA …" — ko'paytirish qoidasi. Bu ${L} ta bir xil to'plamning Dekart ko'paytmasi: |Σ${sup("L")}| = |Σ|${sup("L")}.`;
+
+  // Inklyuziya-ekskluziya
+  if (at) {
+    let r2 = `<tr><th>Chiqarilgan guruhlar S</th><th style="text-align:right">(n − n<sub>S</sub>)<sup>L</sup></th></tr>`;
+    for (let m = 0; m < 1 << gs.length; m++) {
+      let ex = 0, names = [], k = 0;
+      gs.forEach((g, i) => { if (m >> i & 1) { ex += g.chars.length; names.push(g.sh); k++; } });
+      const v = BigInt(n - ex) ** BigInt(L);
+      r2 += `<tr><td class="mono">${k % 2 ? "−" : "+"} ${names.length ? "{" + names.join(", ") + "}" : "∅ (hammasi)"}</td><td class="n">${k % 2 ? "−" : "+"}${big(v)} <span style="color:var(--muted)">(${n - ex}${sup(L)})</span></td></tr>`;
+    }
+    r2 += `<tr class="total"><td>Har bir guruhdan kamida bitta${up ? " (L uzunlik uchun)" : ""}</td><td class="n">${big(count(L, state.on, true))}</td></tr>`;
+    $("ieSteps").innerHTML = r2;
+    $("ieNote").innerHTML = `"Kamida bitta raqam" = barchasi − "raqamsiz". Bir nechta shart bo'lsa, ikki marta ayirilganlar qaytariladi: ${2 ** gs.length} ta had. ` +
+      `Shart parollarning <b>${(Number(N) / Number(Nall) * 100).toFixed(1)}%</b> qismini qoldiradi, ya'ni entropiyani atigi ${(log2B(Nall) - bits).toFixed(2)} bit kamaytiradi.`;
+  } else {
+    $("ieSteps").innerHTML = `<tr><td class="mono">Shart yoqilmagan</td></tr>`;
+    $("ieNote").innerHTML = `Chapdagi "har bir tanlangan guruhdan kamida bitta belgi" katakchasini belgilang: hisob shu yerda qadamma-qadam chiqadi.`;
+  }
+
+  // Statistika
+  const yearSec = 31557600;
+  $("stats").innerHTML = `
+    <dt>Alifbo</dt><dd>${gs.map(g => g.sh).join(" + ")} = ${n}</dd>
+    <dt>Bitta belgi</dt><dd>log₂ ${n} = ${Math.log2(n).toFixed(3)} bit</dd>
+    <dt>N</dt><dd>${big(N, 30)}</dd>
+    <dt>Raqamlar soni</dt><dd>${N.toString().length} xonali son</dd>
+    <dt>80 bit uchun kerak</dt><dd>L ≥ ${Math.ceil(80 / Math.log2(n))} belgi</dd>
+    <dt>Eng yomon holat</dt><dd>${human(Number(N) / speed)}</dd>
+    <dt>1 yilda tekshiriladi</dt><dd>${big(BigInt(Math.round(speed * yearSec)))} parol</dd>
+    <dt>Faqat 0–9, L=4</dt><dd>10⁴ = 10 000 (bank PIN-kodi)</dd>`;
+
+  // Jadval
+  let t = `<thead><tr><th>L</th><th>N</th><th>Entropiya</th><th>10³/s</th><th>10¹⁰/s</th><th>10¹³/s</th><th class="l">Kuch</th></tr></thead><tbody>`;
+  chartData.forEach(d => {
+    const lvl = d.bits < 40 ? ["Zaif", "var(--hl)"] : d.bits < 64 ? ["O'rtacha", "var(--muted)"] : d.bits < 80 ? ["Yaxshi", "var(--accent)"] : ["Kuchli", "var(--ok)"];
+    t += `<tr data-i="${d.L - 1}" class="${d.L === L ? "sel" : ""}"><td>${d.L}</td><td>${big(d.N)}</td><td>${d.bits.toFixed(1)}</td>` +
+      [1e3, 1e10, 1e13].map(s => `<td>${d.N > 0n ? human(Number(d.N) / 2 / s) : "—"}</td>`).join("") +
+      `<td class="l"><span class="mini" style="width:${Math.min(120, d.bits)}px;background:${lvl[1]}"></span> ${lvl[0]}</td></tr>`;
+  });
+  $("table").innerHTML = t + "</tbody>";
+}
+$("table").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (tr) { state.L = +tr.dataset.i + 1; render(); } });
+
+buildGroups();
+render();
+drawTree();
+$("genBtn").click();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>Lotereya Laboratoriyasi</title>
+<meta name="claude:search" content="Lotereya misolida o'rin almashtirish, o'rinlashtirish va guruhlash formulalarini o'rganish laboratoriyasi. Chipta raqamlari sharchalar panelidan tanlanadi, tiraj o'tkaziladi, gipergeometrik taqsimot grafigi va Monte-Karlo simulyatsiyasi bilan yutish ehtimolligi tekshiriladi.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#7a3e9d, #c79ae6); --accent-soft: light-dark(#efe3f6, #34243f); --bar: light-dark(#cdb0df, #5b3f70); }
+.balls { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 5px; }
+.ball { aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: 600 13px var(--f-mono); cursor: pointer; display: grid; place-items: center; padding: 0; min-height: 34px; }
+.ball.pick { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+.ball.drawn { box-shadow: 0 0 0 3px var(--hl); }
+.ball.hit { background: var(--hl); border-color: var(--hl); color: var(--panel); }
+.draw { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; min-height: 52px; margin: 12px 0 6px; }
+.draw span { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font: 600 18px var(--f-mono); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.6), transparent 55%), var(--bar); color: var(--ink); animation: pop .35s ease-out backwards; }
+.draw span.hit { background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), transparent 55%), var(--hl); color: #fff; }
+@keyframes pop { from { transform: scale(.3) translateY(-20px); opacity: 0; } }
+.res { text-align: center; font-size: 14px; color: var(--muted); min-height: 22px; }
+.res b { color: var(--ink); }
+.perm { display: flex; gap: 6px; flex-wrap: wrap; }
+.perm span { font: 12px var(--f-mono); padding: 3px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); }
+.perm span:first-child { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Kombinatorika elementlari · 3-mavzu · Ehtimollar tatbiqi</div>
+  <h1>Lotereya laboratoriyasi: 6 / 49 da nechta chipta bor va jekpot ehtimoli qancha?</h1>
+  <p class="lede">n ta sharchadan k tasi tasodifiy chiqariladi. Chiqish tartibi ahamiyatsiz, shuning uchun chiptalar soni
+  <b>guruhlashlar soni C(n, k)</b> ga teng. Tartib muhim bo'lganda <b>o'rinlashtirish A(n, k)</b>, k ta sharchani qatorga terishda
+  <b>o'rin almashtirish P(k) = k!</b> ishlatiladi. Natijalar formula, gipergeometrik taqsimot va Monte-Karlo simulyatsiyasi bilan tekshiriladi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field">
+      <span class="lbl">Lotereya turi</span>
+      <div class="presets" id="presets"></div>
+    </div>
+    <div class="field">
+      <label for="nNum">Sharchalar soni (n) va chiqariladigan (k)</label>
+      <div class="row">
+        <input type="number" id="nNum" min="2" max="90" value="49" aria-label="n">
+        <span class="mono">dan</span>
+        <input type="number" id="kNum" min="1" max="10" value="6" aria-label="k">
+      </div>
+      <div class="err" id="err"></div>
+    </div>
+    <div class="field">
+      <span class="lbl" id="pickLbl">Chiptangiz: k ta raqamni belgilang</span>
+      <div class="balls" id="balls"></div>
+    </div>
+    <div class="btns"><button class="btn ghost" id="quickBtn">Avtomatik tanlash</button><button class="btn" id="drawBtn">Tiraj o'tkazish</button></div>
+    <div class="draw" id="draw"></div>
+    <div class="res" id="res">Raqamlarni tanlab, tiraj o'tkazing</div>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kJack">—</div><div class="l">Jekpot ehtimoli (k ta moslik)</div></div>
+      <div class="card kpi"><div class="v" id="kC">—</div><div class="l" id="kCL">C(n, k) — chiptalar soni</div></div>
+      <div class="card kpi"><div class="v" id="kA">—</div><div class="l" id="kAL">A(n, k) — tartib muhim</div></div>
+      <div class="card kpi"><div class="v" id="kP">—</div><div class="l" id="kPL">P(k) = k!</div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h2 id="chartTitle">Mosliklar soni taqsimoti</h2>
+      <div class="chart-wrap" id="cWrap">
+        <svg class="chart" id="chart" role="img" aria-label="Mosliklar soni taqsimoti"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="legend"><span style="--c:var(--bar)">Nazariy ehtimollik (gipergeometrik)</span><span style="--c:var(--hl)">Oxirgi tirajdagi mosliklar</span><span style="--c:var(--ok)">Simulyatsiya</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Guruhlashlar formulasi</h2>
+    <div class="formula">C(n, k) = <span class="frac"><span>n!</span><span>k! · (n − k)!</span></span> = <span class="frac"><span>n · (n−1) · … · (n−k+1)</span><span>k!</span></span></div>
+    <table class="steps" id="steps"></table>
+    <p class="note" id="stepsNote"></p>
+  </div>
+  <div class="card">
+    <h2>P, A va C orasidagi bog'lanish</h2>
+    <div class="formula">A(n, k) = C(n, k) · P(k)</div>
+    <p class="note" style="margin-top:0" id="relNote"></p>
+    <div class="perm" id="perm" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card stats">
+    <h2>Taqsimot xarakteristikalari</h2>
+    <dl id="stats"></dl>
+    <p class="note">m ta moslik: chiptadagi k raqamdan m tasi chiqqanlar orasidan, qolgan k − m tasi chiqmaganlar orasidan tanlanadi:
+    <b>P(m) = C(k, m) · C(n − k, k − m) / C(n, k)</b>. Bu ko'paytirish qoidasi va guruhlashning birgalikdagi qo'llanishi.</p>
+  </div>
+  <div class="card stats">
+    <h2>Monte-Karlo simulyatsiyasi</h2>
+    <div class="btns" style="margin-bottom:12px">
+      <button class="btn ghost" data-sim="10000">10 000</button>
+      <button class="btn ghost" data-sim="100000">100 000</button>
+      <button class="btn ghost" data-sim="1000000">1 000 000</button>
+    </div>
+    <dl id="sim"><dt>Holat</dt><dd>Tirajlar sonini tanlang</dd></dl>
+    <p class="note">Har bir tajribada sizning chiptangiz qayd qilinadi va yangi tiraj o'tkaziladi. Katta sonlar qonuniga ko'ra chastotalar nazariy ehtimollikka yaqinlashadi.</p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>To'liq taqsimot jadvali</h2>
+  <div class="tbl-wrap"><table class="dist" id="table"></table></div>
+</section>
+
+<footer>Lotereya laboratoriyasi · o'rin almashtirish, o'rinlashtirish, guruhlash · 3-mavzu: Kombinatorika elementlari</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const PRE = [[49, 6], [45, 6], [36, 5], [49, 7], [20, 4], [10, 3]];
+const state = { n: 49, k: 6, pick: [], drawn: [], sim: null };
+
+const hyper = (n, k, m) => Number(binomB(k, m) * binomB(n - k, k - m)) / Number(binomB(n, k));
+function randDraw(n, k) { const a = Array.from({ length: n }, (_, i) => i + 1); for (let i = 0; i < k; i++) { const j = i + Math.floor(Math.random() * (n - i)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, k).sort((x, y) => x - y); }
+
+$("presets").innerHTML = PRE.map(([n, k]) => `<button data-n="${n}" data-k="${k}">${k} / ${n}</button>`).join("");
+$("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; setNK(+b.dataset.n, +b.dataset.k); });
+function setNK(n, k) {
+  state.n = n; state.k = k; state.drawn = []; state.sim = null;
+  state.pick = randDraw(n, k);
+  $("nNum").value = n; $("kNum").value = k; $("err").textContent = "";
+  $("draw").innerHTML = ""; $("res").textContent = "Raqamlarni tanlab, tiraj o'tkazing";
+  render();
+}
+["nNum", "kNum"].forEach(id => $(id).addEventListener("input", () => {
+  const n = +$("nNum").value, k = +$("kNum").value;
+  if (!Number.isInteger(n) || !Number.isInteger(k) || n < 2 || n > 90 || k < 1 || k > 10 || k >= n) { $("err").textContent = "2 ≤ n ≤ 90, 1 ≤ k ≤ 10 va k < n bo'lishi kerak"; return; }
+  setNK(n, k);
+}));
+$("balls").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const v = +b.dataset.v, i = state.pick.indexOf(v);
+  if (i >= 0) state.pick.splice(i, 1);
+  else if (state.pick.length < state.k) state.pick.push(v);
+  state.pick.sort((a, b) => a - b); state.drawn = []; $("draw").innerHTML = ""; render();
+});
+$("quickBtn").addEventListener("click", () => { state.pick = randDraw(state.n, state.k); state.drawn = []; $("draw").innerHTML = ""; render(); });
+$("drawBtn").addEventListener("click", () => {
+  if (state.pick.length !== state.k) { $("res").innerHTML = `Avval <b>${state.k}</b> ta raqam tanlang (hozir ${state.pick.length} ta)`; return; }
+  state.drawn = randDraw(state.n, state.k);
+  const hits = state.drawn.filter(v => state.pick.includes(v));
+  $("draw").innerHTML = state.drawn.map((v, i) => `<span class="${state.pick.includes(v) ? "hit" : ""}" style="animation-delay:${i * .08}s">${v}</span>`).join("");
+  const p = hyper(state.n, state.k, hits.length);
+  $("res").innerHTML = `Mosliklar: <b>${hits.length}</b> ta${hits.length ? " (" + hits.join(", ") + ")" : ""} · bunday natija ehtimoli ${fmtPct(p, p < .001 ? 5 : 2)}` +
+    (hits.length === state.k ? ` — <b style="color:var(--ok)">JEKPOT!</b>` : "");
+  render();
+});
+
+const ct = tipper($("cWrap"), $("tip"));
+$("chart").addEventListener("mousemove", e => {
+  const i = e.target.dataset && e.target.dataset.i; if (i === undefined) return ct.hide();
+  const p = hyper(state.n, state.k, +i);
+  ct.show(e, `${i} ta moslik: ${fmtPct(p, p < .001 ? 6 : 3)} · har ${p ? fmt(Math.round(1 / p)) : "∞"} chiptadan biri` + (state.sim ? ` · sim ${fmtPct(state.sim.freq[i] / state.sim.N, 3)}` : ""));
+});
+$("chart").addEventListener("mouseleave", ct.hide);
+
+document.querySelectorAll("[data-sim]").forEach(b => b.addEventListener("click", () => {
+  if (state.pick.length !== state.k) state.pick = randDraw(state.n, state.k);
+  const N = +b.dataset.sim, { n, k } = state, freq = new Array(k + 1).fill(0), mine = new Uint8Array(n + 1), a = new Int32Array(n);
+  state.pick.forEach(v => mine[v] = 1);
+  for (let i = 0; i < n; i++) a[i] = i + 1;
+  for (let t = 0; t < N; t++) {
+    let h = 0;
+    for (let i = 0; i < k; i++) { const j = i + Math.floor(Math.random() * (n - i)); const x = a[j]; a[j] = a[i]; a[i] = x; h += mine[x]; }
+    freq[h]++;
+  }
+  state.sim = { N, freq }; render();
+}));
+
+function render() {
+  const { n, k } = state, C = binomB(n, k), A = factB(n) / factB(n - k), P = factB(k);
+  const hits = state.drawn.length ? state.drawn.filter(v => state.pick.includes(v)).length : -1;
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", +b.dataset.n === n && +b.dataset.k === k));
+  $("pickLbl").textContent = `Chiptangiz: ${k} ta raqamni belgilang (${state.pick.length}/${k})`;
+  $("balls").innerHTML = Array.from({ length: n }, (_, i) => i + 1).map(v => {
+    const pk = state.pick.includes(v), dr = state.drawn.includes(v);
+    return `<button class="ball ${pk && dr ? "hit" : pk ? "pick" : ""} ${dr ? "drawn" : ""}" data-v="${v}" aria-pressed="${pk}">${v}</button>`;
+  }).join("");
+
+  $("kJack").textContent = `1 : ${big(C)}`;
+  $("kC").textContent = big(C); $("kCL").textContent = `C(${n}, ${k}) — chiptalar soni`;
+  $("kA").textContent = big(A); $("kAL").textContent = `A(${n}, ${k}) — tartib muhim bo'lsa`;
+  $("kP").textContent = big(P); $("kPL").textContent = `P(${k}) = ${k}! — bitta chiptaning tartiblari`;
+
+  const probs = Array.from({ length: k + 1 }, (_, m) => hyper(n, k, m));
+  barChart($("chart"), {
+    labels: probs.map((_, m) => m), values: probs, sel: hits, xlabel: "Mosliklar soni m", yfmt: v => (v * 100).toFixed(v < .1 && v > 0 ? 1 : 0) + "%",
+    extra: ({ x, y }) => state.sim ? state.sim.freq.map((f, m) => `<circle class="emp" cx="${x(m)}" cy="${y(f / state.sim.N)}" r="4"/>`).join("") : ""
+  });
+  $("chartTitle").textContent = `Mosliklar soni taqsimoti · ${k} / ${n} · jami C(${n},${k}) = ${big(C)} ta chipta`;
+
+  // Formula qadamlari
+  let num = 1n, rows = `<tr><th>Qadam</th><th>Ifoda</th><th style="text-align:right">Qiymat</th></tr>`;
+  for (let i = 0; i < k; i++) { num *= BigInt(n - i); rows += `<tr><td class="mono">${i + 1}</td><td class="mono">× ${n - i}</td><td class="n">${big(num)}</td></tr>`; }
+  rows += `<tr><td class="mono">÷</td><td class="mono">${k}! = ${Array.from({ length: k }, (_, i) => i + 1).join("·")}</td><td class="n">${big(P)}</td></tr>`;
+  rows += `<tr class="total"><td></td><td>C(${n}, ${k})</td><td class="n">${big(C)}</td></tr>`;
+  $("steps").innerHTML = rows;
+  $("stepsNote").innerHTML = `Suratdagi ko'paytma = A(${n}, ${k}) = ${big(A)}: birinchi sharcha ${n} xil, ikkinchisi ${n - 1} xil, … (ko'paytirish qoidasi). ` +
+    `Bitta chiptaning ${k}! = ${big(P)} ta tartibi bir xil hisoblanadi, shuning uchun bo'linadi. Simmetriya: C(${n}, ${k}) = C(${n}, ${n - k}).`;
+
+  // P, A, C
+  const ex = state.pick.length === k ? state.pick : randDraw(n, k);
+  const perms = []; (function rec(a, rest) { if (perms.length >= 24) return; if (!rest.length) return perms.push(a); rest.forEach((v, i) => rec([...a, v], rest.filter((_, j) => j !== i))); })([], ex);
+  $("relNote").innerHTML = `Chiptangiz {${ex.join(", ")}} bitta guruhlash. Agar sharchalar chiqish tartibi ham hisobga olinsa, u <b>${k}! = ${big(P)}</b> xil o'rinlashtirishga aylanadi. ` +
+    `Shuning uchun A(${n}, ${k}) = ${big(C)} · ${big(P)} = <b>${big(A)}</b>. Quyida shu chiptaning ${k}! tartibidan ${perms.length < Number(P) ? "birinchi 24 tasi" : "barchasi"}:`;
+  $("perm").innerHTML = perms.map(p => `<span>${p.join("-")}</span>`).join("") + (Number(P) > perms.length ? `<span style="background:transparent;border:0">… yana ${big(P - BigInt(perms.length))} ta</span>` : "");
+
+  // Statistika
+  const mu = k * k / n, vr = k * (k / n) * (1 - k / n) * (n - k) / (n - 1);
+  const atLeast3 = probs.slice(Math.min(3, k + 1)).reduce((a, b) => a + b, 0);
+  $("stats").innerHTML = `
+    <dt>Chiptalar soni</dt><dd>C(${n},${k}) = ${big(C)}</dd>
+    <dt>Kutilma E[m]</dt><dd>k²/n = ${mu.toFixed(4)}</dd>
+    <dt>Dispersiya D[m]</dt><dd>${vr.toFixed(4)}</dd>
+    <dt>Hech bo'lmasa 1 moslik</dt><dd>${fmtPct(1 - probs[0])}</dd>
+    <dt>Kamida 3 moslik</dt><dd>${k >= 3 ? fmtPct(atLeast3, 4) : "—"}</dd>
+    <dt>Kafolatli jekpot</dt><dd>${big(C)} ta chipta kerak</dd>
+    <dt>Kuniga 1 chipta</dt><dd>o'rtacha ${big(BigInt(C) / 365n)} yil kutish</dd>`;
+
+  // Simulyatsiya
+  if (state.sim) {
+    const s = state.sim; let chi = 0;
+    probs.forEach((p, m) => { const e = s.N * p; if (e > 0) chi += (s.freq[m] - e) ** 2 / e; });
+    $("sim").innerHTML = `<dt>Tirajlar</dt><dd>${fmt(s.N)}</dd><dt>Chipta</dt><dd>{${state.pick.join(", ")}}</dd>` +
+      s.freq.map((f, m) => `<dt>${m} ta moslik</dt><dd>${fmt(f)} (${fmtPct(f / s.N, 3)} · nazariy ${fmtPct(probs[m], 3)})</dd>`).join("") +
+      `<dt>χ² (erkinlik ${k})</dt><dd>${chi.toFixed(2)}</dd>`;
+  } else $("sim").innerHTML = "<dt>Holat</dt><dd>Tirajlar sonini tanlang</dd>";
+
+  // Jadval
+  let t = `<thead><tr><th>m</th><th>C(k,m)·C(n−k,k−m)</th><th>P(m)</th><th>Har nechtadan biri</th><th>P(≥ m)</th><th>Simulyatsiya</th><th class="l">Grafik</th></tr></thead><tbody>`;
+  const pmax = Math.max(...probs);
+  probs.forEach((p, m) => {
+    const ways = binomB(k, m) * binomB(n - k, k - m), ge = probs.slice(m).reduce((a, b) => a + b, 0);
+    t += `<tr class="${m === hits ? "sel" : ""}"><td>${m}</td><td>${big(binomB(k, m))} · ${big(binomB(n - k, k - m))} = ${big(ways)}</td><td>${fmtPct(p, p < .001 ? 7 : 4)}</td><td>${p ? fmt(Math.round(1 / p)) : "—"}</td><td>${fmtPct(ge, 4)}</td><td>${state.sim ? fmtPct(state.sim.freq[m] / state.sim.N, 4) : "—"}</td><td class="l"><span class="mini" style="width:${p / pmax * 120}px"></span></td></tr>`;
+  });
+  t += `<tr><td></td><td><b>Σ = ${big(C)}</b></td><td>100%</td><td></td><td></td><td></td><td></td></tr>`;
+  $("table").innerHTML = t + "</tbody>";
+}
+
+setNK(49, 6);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<!--HEAD-->
+<title>Graf Darajalari Laboratoriyasi</title>
+<meta name="claude:search" content="Interaktiv graf muharriri: tugun qo'shish, qirra chizish, sudrash va o'chirish. Tugun darajalari, qo'l berib ko'rishish lemmasi, toq darajali tugunlar, Kyonigsberg ko'priklari masalasi, darajalar taqsimoti va Havel-Hakimi algoritmi bilan darajalar ketma-ketligidan graf qurish.">
+<style>
+/*BASE*/
+:root { --accent: light-dark(#3a5a9b, #8fb0ec); --accent-soft: light-dark(#e1e8f5, #222f48); --bar: light-dark(#aebfe0, #3c5482); }
+.ck { color: var(--ok); font-weight: 600; } .no { color: var(--hl); font-weight: 600; }
+.verdict { padding: 12px 14px; border-radius: 8px; font-size: 14px; margin-top: 12px; }
+.verdict.vok { background: var(--ok-soft); } .verdict.vno { background: var(--hl-soft); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Graflar nazariyasi · 8-mavzu · Kyonigsberg ko'priklari (1736)</div>
+  <h1>Graf muharriri: tugun darajalari va qo'l berib ko'rishish lemmasi</h1>
+  <p class="lede">Graf — tugunlar V va ularni bog'lovchi qirralar E dan iborat G = (V, E) juftlik. Har bir qirra ikki uchiga bittadan daraja qo'shadi,
+  shuning uchun <b>Σ deg(v) = 2|E|</b> va toq darajali tugunlar soni doim juft. Grafni o'zingiz chizing yoki tayyor misolni oling: lemma, Eyler sharti va
+  Havel–Hakimi algoritmi darhol tekshiriladi.</p>
+</header>
+
+<div class="grid top">
+  <div class="card">
+    <h2>Parametrlar</h2>
+    <div class="field"><span class="lbl">Tayyor graflar</span><div class="presets" id="presets"></div></div>
+    <div class="field">
+      <span class="lbl">Tasodifiy graf G(n, p)</span>
+      <div class="row"><label class="mono" for="rn">n</label><input type="number" id="rn" min="2" max="16" value="8"><label class="mono" for="rp">p</label><input type="number" id="rp" min="0" max="1" step="0.05" value="0.35" style="width:100px"></div>
+      <button class="btn ghost" id="rndBtn" style="margin-top:8px">Tasodifiy graf yaratish</button>
+    </div>
+    <div class="field">
+      <span class="lbl">Havel–Hakimi: darajalar ketma-ketligi</span>
+      <input type="text" id="seq" class="mono" value="3, 3, 2, 2, 2, 1, 1">
+      <button class="btn" id="hhBtn" style="margin-top:8px">Shu darajalar bilan graf qurish</button>
+      <div class="err" id="hhErr"></div>
+    </div>
+    <p class="hint">Bo'sh joyni bosing — tugun. Ikki tugunni ketma-ket bosing — qirra (qayta bosish olib tashlaydi). Tugunni sudrab joyini o'zgartiring.</p>
+  </div>
+
+  <div>
+    <div class="grid kpis">
+      <div class="card kpi main"><div class="v" id="kSum">—</div><div class="l">Σ deg(v) = 2|E|</div></div>
+      <div class="card kpi"><div class="v" id="kV">—</div><div class="l">Tugunlar |V|</div></div>
+      <div class="card kpi"><div class="v" id="kE">—</div><div class="l">Qirralar |E|</div></div>
+      <div class="card kpi"><div class="v" id="kOdd">—</div><div class="l">Toq darajali tugunlar</div></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="gmodes">
+        <div class="seg" id="modeSeg"><button data-m="edit" class="on">Chizish</button><button data-m="del">O'chirish</button></div>
+        <label class="mono" style="font-size:13px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="multi"> karrali qirralar</label>
+        <button class="btn ghost" id="clearBtn" style="width:auto;min-height:36px;padding:6px 12px">Tozalash</button>
+        <span class="hint" id="gInfo" style="margin:0"></span>
+      </div>
+      <svg class="graph" id="graph" role="img" aria-label="Graf muharriri"></svg>
+      <div class="legend"><span style="--c:var(--hl)">Toq darajali tugun</span><span style="--c:var(--accent-soft)">Juft darajali tugun</span><span style="--c:var(--panel)">Tugun yonidagi son — deg(v)</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Qo'l berib ko'rishish lemmasi</h2>
+    <div class="formula">Σ<sub>v∈V</sub> deg(v) = 2·|E|</div>
+    <table class="steps" id="lemma"></table>
+    <div class="verdict" id="euler"></div>
+  </div>
+  <div class="card">
+    <h2 id="degTitle">Darajalar taqsimoti</h2>
+    <div class="chart-wrap" id="cWrap"><svg class="chart" id="chart" role="img" aria-label="Darajalar taqsimoti"></svg><div class="tip" id="tip"></div></div>
+    <p class="note" id="degNote"></p>
+  </div>
+</section>
+
+<section class="grid two">
+  <div class="card">
+    <h2>Havel–Hakimi qadamlari</h2>
+    <table class="steps" id="hh"></table>
+    <p class="note">Eng katta d ni olib tashlaymiz va keyingi d ta darajadan 1 ayiramiz. Oxirida hammasi 0 bo'lsa, ketma-ketlik <b>grafik</b>
+    (oddiy graf mavjud), manfiy son chiqsa yoki yetmasa — mavjud emas. Toq yig'indili ketma-ketlik lemma bo'yicha darhol rad etiladi.</p>
+  </div>
+  <div class="card stats">
+    <h2>Graf xarakteristikalari</h2>
+    <dl id="stats"></dl>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Tugunlar jadvali</h2>
+  <div class="tbl-wrap"><table class="dist" id="table"></table></div>
+</section>
+
+<footer>Graf darajalari laboratoriyasi · qo'l berib ko'rishish lemmasi · 8-mavzu: Graflar nazariyasiga kirish</footer>
+</div>
+
+<script>
+/*LIB*/
+{
+const W = 760, H = 400;
+const petersen = () => { const p = [...circlePos(5, W, H, 170), ...circlePos(5, W, H, 75)], e = []; for (let i = 0; i < 5; i++) e.push({ u: i, v: (i + 1) % 5 }, { u: i, v: i + 5 }, { u: 5 + i, v: 5 + (i + 2) % 5 }); return { pos: p, edges: e }; };
+const complete = n => { const e = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) e.push({ u: i, v: j }); return { pos: circlePos(n, W, H), edges: e }; };
+const PRESETS = {
+  "Kyonigsberg": () => ({ pos: [[300, 200], [380, 60], [380, 340], [600, 200]], labels: ["A", "B", "C", "D"], edges: [[0, 1], [0, 1], [0, 2], [0, 2], [0, 3], [1, 3], [2, 3]].map(([u, v]) => ({ u, v })), multi: true }),
+  "Olmos": () => ({ pos: [[260, 90], [500, 90], [260, 310], [500, 310]], edges: [[0, 1], [0, 2], [0, 3], [1, 3], [2, 3]].map(([u, v]) => ({ u, v })) }),
+  "K₅": () => complete(5),
+  "C₆": () => { const p = circlePos(6, W, H); return { pos: p, edges: p.map((_, i) => ({ u: i, v: (i + 1) % 6 })) }; },
+  "K₃,₃": () => ({ pos: [[200, 80], [380, 80], [560, 80], [200, 320], [380, 320], [560, 320]], edges: [0, 1, 2].flatMap(i => [3, 4, 5].map(j => ({ u: i, v: j }))) }),
+  "Petersen": petersen,
+  "Daraxt": () => ({ pos: [[380, 50], [220, 150], [540, 150], [140, 260], [300, 260], [460, 260], [620, 260], [140, 360]], edges: [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6], [3, 7]].map(([u, v]) => ({ u, v })) }),
+  "Sirtmoqli": () => ({ pos: [[240, 220], [420, 140], [560, 280]], edges: [{ u: 0, v: 0 }, { u: 0, v: 1 }, { u: 1, v: 2 }, { u: 1, v: 2 }, { u: 2, v: 0 }], multi: true })
+};
+const state = { G: null, mode: "edit", preset: "Kyonigsberg", hh: null };
+
+function load(name) {
+  const P = PRESETS[name](); state.preset = name;
+  state.G = { pos: P.pos, labels: P.labels || P.pos.map((_, i) => LET(i)), edges: P.edges, directed: false };
+  $("multi").checked = !!P.multi; ed.clear(); render();
+}
+$("presets").innerHTML = Object.keys(PRESETS).map(k => `<button data-p="${k}">${k}</button>`).join("");
+$("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (b) load(b.dataset.p); });
+$("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.m; document.querySelectorAll("#modeSeg button").forEach(x => x.classList.toggle("on", x === b)); ed.clear(); redraw(); });
+$("clearBtn").addEventListener("click", () => { state.G = { pos: [], labels: [], edges: [], directed: false }; state.preset = null; render(); });
+$("rndBtn").addEventListener("click", () => {
+  const n = Math.max(2, Math.min(16, +$("rn").value || 8)), p = Math.max(0, Math.min(1, +$("rp").value || 0)), e = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Math.random() < p) e.push({ u: i, v: j });
+  state.G = { pos: circlePos(n, W, H), labels: Array.from({ length: n }, (_, i) => LET(i)), edges: e, directed: false }; state.preset = null; $("multi").checked = false; render();
+});
+
+function havelHakimi(seq) {
+  const steps = [], s = seq.slice().sort((a, b) => b - a), sum = s.reduce((a, b) => a + b, 0);
+  if (sum % 2) return { ok: false, steps: [{ seq: s.slice(), note: `Yig'indi ${sum} toq — lemma bo'yicha mumkin emas` }] };
+  const arr = s.map((d, i) => ({ d, i })), edges = [];
+  while (true) {
+    arr.sort((a, b) => b.d - a.d);
+    steps.push({ seq: arr.map(x => x.d), note: "" });
+    if (arr[0].d === 0) return { ok: true, steps, edges };
+    const top = arr.shift();
+    if (top.d > arr.length) { steps[steps.length - 1].note = `${top.d} ta qo'shni kerak, faqat ${arr.length} ta tugun qoldi`; return { ok: false, steps }; }
+    for (let j = 0; j < top.d; j++) { arr[j].d--; edges.push({ u: top.i, v: arr[j].i }); if (arr[j].d < 0) { steps.push({ seq: arr.map(x => x.d), note: "Manfiy daraja hosil bo'ldi" }); return { ok: false, steps }; } }
+    steps[steps.length - 1].note = `${top.d} ni olib, keyingi ${top.d} tadan 1 ayirildi`;
+  }
+}
+$("hhBtn").addEventListener("click", () => {
+  const seq = $("seq").value.split(/[,\s]+/).filter(Boolean).map(Number);
+  if (!seq.length || seq.some(x => !Number.isInteger(x) || x < 0) || seq.length > 16) { $("hhErr").textContent = "16 tagacha manfiymas butun son kiriting"; return; }
+  const r = havelHakimi(seq); state.hh = r;
+  if (!r.ok) { $("hhErr").textContent = "Bu ketma-ketlik grafik emas: oddiy graf qurib bo'lmaydi"; renderHH(); return; }
+  $("hhErr").textContent = "";
+  state.G = { pos: circlePos(seq.length, W, H), labels: seq.map((_, i) => LET(i)), edges: r.edges, directed: false }; state.preset = null; $("multi").checked = false; render();
+});
+$("seq").addEventListener("input", () => { const seq = $("seq").value.split(/[,\s]+/).filter(Boolean).map(Number); if (seq.length && seq.every(x => Number.isInteger(x) && x >= 0)) { state.hh = havelHakimi(seq); renderHH(); } });
+
+const ed = graphEditor($("graph"), { G: () => state.G, redraw, changed: () => { state.preset = null; render(); }, mode: () => state.mode, allowLoops: true, label: i => LET(i), relabel: true, maxN: 26,
+  get multi() { return $("multi").checked; } });
+
+function degrees(G) { const d = G.pos.map(() => 0); G.edges.forEach(e => { d[e.u]++; d[e.v]++; }); return d; }
+function components(G) { const A = adjList(G), comp = G.pos.map(() => -1); let c = 0; G.pos.forEach((_, s) => { if (comp[s] >= 0) return; const st = [s]; comp[s] = c; while (st.length) { const u = st.pop(); A[u].forEach(({ v }) => { if (comp[v] < 0) { comp[v] = c; st.push(v); } }); } c++; }); return { comp, c }; }
+function bipartite(G) { const A = adjList(G), col = G.pos.map(() => -1); for (let s = 0; s < G.pos.length; s++) { if (col[s] >= 0) continue; col[s] = 0; const q = [s]; while (q.length) { const u = q.shift(); for (const { v } of A[u]) { if (col[v] < 0) { col[v] = 1 - col[u]; q.push(v); } else if (col[v] === col[u]) return false; } } } return true; }
+
+function redraw() {
+  const G = state.G, d = degrees(G);
+  drawGraph($("graph"), G, { W, H, nodeCls: i => (d[i] % 2 ? "hl" : "soft") + (i === ed.sel ? " sel" : ""), tag: i => d[i], empty: "Bo'sh joyni bosib tugun qo'shing" });
+  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi: endi ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+}
+
+const ct = tipper($("cWrap"), $("tip"));
+let distRows = [];
+$("chart").addEventListener("mousemove", e => { const i = e.target.dataset && e.target.dataset.i; if (i === undefined) return ct.hide(); const r = distRows[i]; ct.show(e, `deg = ${i}: ${r.length} ta tugun${r.length ? " (" + r.join(", ") + ")" : ""}`); });
+$("chart").addEventListener("mouseleave", ct.hide);
+
+function renderHH() {
+  const r = state.hh; if (!r) return;
+  $("hh").innerHTML = `<tr><th>#</th><th>Ketma-ketlik (kamayish tartibida)</th><th>Izoh</th></tr>` +
+    r.steps.map((s, i) => `<tr class="${i === r.steps.length - 1 ? "total" : ""}"><td class="mono">${i + 1}</td><td class="mono">(${s.seq.join(", ")})</td><td>${s.note || (i === r.steps.length - 1 && r.ok ? '<span class="ck">hammasi 0 — grafik ✓</span>' : "")}</td></tr>`).join("") +
+    (!r.ok ? `<tr><td></td><td colspan="2"><span class="no">Grafik emas ✗</span></td></tr>` : "");
+}
+
+function render() {
+  const G = state.G, n = G.pos.length, m = G.edges.length, d = degrees(G), sum = d.reduce((a, b) => a + b, 0);
+  const odd = d.map((x, i) => [x, i]).filter(([x]) => x % 2).map(([, i]) => G.labels[i]);
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === state.preset));
+  $("kSum").textContent = `${sum} = 2·${m}`;
+  $("kV").textContent = n; $("kE").textContent = m;
+  $("kOdd").textContent = `${odd.length} ta`;
+  redraw();
+
+  // Lemma
+  $("lemma").innerHTML = `<tr><th>Tugun</th><th>Qo'shnilar</th><th style="text-align:right">deg(v)</th></tr>` +
+    G.pos.slice(0, 12).map((_, i) => `<tr><td class="mono">${esc(G.labels[i])}</td><td class="mono">${adjList(G)[i].map(x => G.labels[x.v]).join(", ") || "—"}</td><td class="n">${d[i]}</td></tr>`).join("") +
+    (n > 12 ? `<tr><td class="mono">…</td><td>yana ${n - 12} ta tugun</td><td class="n">${d.slice(12).reduce((a, b) => a + b, 0)}</td></tr>` : "") +
+    `<tr class="total"><td>Σ</td><td>2 · |E| = 2 · ${m}</td><td class="n">${sum} ${sum === 2 * m ? '<span class="ck">✓</span>' : ""}</td></tr>`;
+  const { c } = components(G), nonIso = d.filter(x => x > 0).length;
+  const compNonIso = (() => { const { comp } = components(G); return new Set(G.pos.map((_, i) => d[i] ? comp[i] : -1).filter(x => x >= 0)).size; })();
+  const conn = compNonIso <= 1;
+  let verdict, ok = false;
+  if (!m) verdict = "Qirralar yo'q.";
+  else if (!conn) verdict = `Qirrali tugunlar ${compNonIso} ta alohida bo'lakda — barcha qirralarni bir yo'lda aylanib bo'lmaydi.`;
+  else if (odd.length === 0) { ok = true; verdict = `Bog'lamli va barcha darajalar juft: <b>Eyler sikli mavjud</b> — har bir qirradan bir martadan o'tib, boshlang'ich tugunga qaytish mumkin.`; }
+  else if (odd.length === 2) { ok = true; verdict = `Aynan 2 ta toq tugun (${odd.join(", ")}): <b>Eyler yo'li mavjud</b>, u ${odd[0]} da boshlanib ${odd[1]} da tugaydi.`; }
+  else verdict = `Toq darajali tugunlar ${odd.length} ta (${odd.join(", ")}). Eyler yo'li uchun ular 0 yoki 2 ta bo'lishi kerak: <b>har bir qirradan bir marta o'tadigan yo'l yo'q</b>${state.preset === "Kyonigsberg" ? " — Eylerning 1736-yildagi xulosasi aynan shu." : "."}`;
+  $("euler").className = "verdict " + (ok ? "vok" : "vno");
+  $("euler").innerHTML = verdict;
+
+  // Taqsimot
+  const maxD = Math.max(0, ...d);
+  distRows = Array.from({ length: maxD + 1 }, (_, k) => G.labels.filter((_, i) => d[i] === k));
+  barChart($("chart"), { W: 560, H: 240, labels: distRows.map((_, k) => k), values: distRows.map(r => r.length), xlabel: "Daraja", ymin: 1, yfmt: v => Number.isInteger(v) ? v : "", cls: i => i % 2 ? "sel" : "" });
+  $("degTitle").textContent = `Darajalar taqsimoti · ketma-ketlik (${d.slice().sort((a, b) => b - a).join(", ")})`;
+  $("degNote").innerHTML = `To'q rangli ustunlar — toq darajalar. Toq darajali tugunlar soni <b>${odd.length}</b> — ${odd.length % 2 === 0 ? "juft, lemma tasdiqlandi" : "toq (bu mumkin emas!)"}. ` +
+    `Sababi: Σdeg juft, juft darajalar yig'indisi juft, demak toq darajalar soni ham juft bo'lishi shart.`;
+
+  // Xarakteristikalar
+  const loops = G.edges.filter(e => e.u === e.v).length, seen = new Set(); let multi = 0;
+  G.edges.forEach(e => { const k = Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v); if (seen.has(k)) multi++; seen.add(k); });
+  const reg = n && d.every(x => x === d[0]);
+  $("stats").innerHTML = `
+    <dt>Turi</dt><dd>${loops ? "sirtmoqli " : ""}${multi ? "multigraf" : loops ? "graf" : "oddiy graf"}</dd>
+    <dt>Zichlik</dt><dd>${n > 1 ? (2 * m / (n * (n - 1))).toFixed(3) : "—"} (2|E| / n(n−1))</dd>
+    <dt>δ(G) / Δ(G)</dt><dd>${n ? Math.min(...d) : "—"} / ${n ? maxD : "—"}</dd>
+    <dt>O'rtacha daraja</dt><dd>${n ? (sum / n).toFixed(2) : "—"} = 2|E|/|V|</dd>
+    <dt>Bog'lamli bo'laklar</dt><dd>${c}</dd>
+    <dt>Regulyar</dt><dd>${reg ? `ha, ${d[0]}-regulyar` : "yo'q"}</dd>
+    <dt>To'liq graf K${sub(n)}</dt><dd>${!multi && !loops && m === n * (n - 1) / 2 ? "ha" : `yo'q (K${sub(n)} da ${n * (n - 1) / 2} ta qirra)`}</dd>
+    <dt>Ikki bo'lakli</dt><dd>${loops ? "yo'q (sirtmoq)" : bipartite(G) ? "ha" : "yo'q (toq sikl bor)"}</dd>
+    <dt>Daraxtmi</dt><dd>${c === 1 && m === n - 1 && !loops ? "ha: |E| = |V| − 1" : "yo'q"}</dd>
+    <dt>Sirtmoqlar / karrali</dt><dd>${loops} / ${multi}</dd>`;
+
+  // Jadval
+  $("table").innerHTML = `<thead><tr><th class="l">Tugun</th><th>deg(v)</th><th class="c">Juftligi</th><th class="l">Qo'shnilar</th><th class="l">Grafik</th></tr></thead><tbody>` +
+    G.pos.map((_, i) => `<tr><td class="l">${esc(G.labels[i])}</td><td>${d[i]}</td><td class="c">${d[i] % 2 ? "toq" : "juft"}</td><td class="l">${adjList(G)[i].map(x => G.labels[x.v]).join(", ") || "izolyatsiyalangan"}</td><td class="l"><span class="mini" style="width:${maxD ? d[i] / maxD * 120 : 0}px;${d[i] % 2 ? "background:var(--hl)" : ""}"></span></td></tr>`).join("") + "</tbody>";
+  renderHH();
+}
+
+state.hh = havelHakimi([3, 3, 2, 2, 2, 1, 1]);
+load("Kyonigsberg");
+}
+</script>
+</body>
+</html>
