@@ -8,9 +8,12 @@
 /*BASE*/
 :root { --accent: light-dark(#6a3fa0, #b99af0); --accent-soft: light-dark(#ece4f7, #2c2142); --bar: light-dark(#c7b3e6, #4e3a74); --hl: light-dark(#e07a1f, #f5a65b); --hl-soft: light-dark(#fbe9d8, #43301c); }
 svg.grid2 { width: 100%; height: auto; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
-svg.grid2 rect.c { stroke: var(--panel); stroke-width: 1; }
+svg.grid2 rect.c { stroke: var(--panel); stroke-width: 1; transition: fill .25s, opacity .25s; }
+svg.grid2 .curg { transition: transform .16s cubic-bezier(.3,.7,.3,1); pointer-events: none; }
+svg.grid2 .curm { fill: none; stroke: var(--hl); stroke-width: 2.5; }
+svg.grid2 .curm.ping { animation: ring 1s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 svg.grid2 text { font: 600 10px var(--f-mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; fill: var(--ink); }
-svg.grid2 .path { fill: none; stroke: var(--hl); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+svg.grid2 .path { fill: none; stroke: var(--hl); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; stroke-dasharray: 1; animation: draw .9s ease-out; }
 svg.grid2 .dpath { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 5 4; opacity: .55; pointer-events: none; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -31,12 +34,13 @@ svg.grid2 .dpath { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasha
     <h2>Parametrlar</h2>
     <div class="field"><span class="lbl">Tahrirlash rejimi</span><div class="seg" id="toolSeg"><button data-t="wall" class="on">Devor</button><button data-t="S">Start</button><button data-t="F">Finish</button></div></div>
     <div class="field"><span class="lbl">Tayyor xaritalar</span><div class="presets" id="presets"></div></div>
-    <label class="check"><input type="checkbox" id="diag"> Diagonal yurish (8 qo'shni)</label>
+    <label class="check"><input type="checkbox" id="diag"> Diagonal yurish (8 qo'shni, devor burchagini kesib o'tmaydi)</label>
     <label class="check"><input type="checkbox" id="showDfs"> DFS yo'lini ham ko'rsatish</label>
     <label class="check"><input type="checkbox" id="showNum" checked> Masofalarni yozish</label>
     <div class="field" style="margin-top:12px"><label for="speed">Tezlik</label><input type="range" id="speed" min="0" max="980" value="900" style="width:100%" aria-label="Tezlik"></div>
     <div class="btns"><button class="btn ghost" id="resetBtn">⟲</button><button class="btn ghost" id="prevBtn">←</button><button class="btn ghost" id="nextBtn">→</button><button class="btn acc" id="playBtn">▶ To'lqin</button></div>
     <button class="btn ghost" id="endBtn" style="margin-top:8px">Natijani ko'rsatish ⇥</button>
+    <div class="keys"><kbd>Probel</kbd> ijro/pauza · <kbd>←</kbd> <kbd>→</kbd> qadam · <kbd>Home</kbd> <kbd>End</kbd></div>
   </div>
 
   <div>
@@ -108,22 +112,31 @@ const D4 = [[-1, 0], [0, 1], [1, 0], [0, -1]], D8 = [...D4, [-1, 1], [1, 1], [1,
 const PRESETS = {
   "Devor o'rtada": () => { const w = new Uint8Array(N); for (let r = 2; r < R - 2; r++) w[r * C + 12] = 1; return w; },
   "Tasodifiy 28%": () => { const w = new Uint8Array(N); for (let i = 0; i < N; i++) w[i] = Math.random() < .28 ? 1 : 0; return w; },
-  "Taroq": () => { const w = new Uint8Array(N); for (let c = 6; c < C - 3; c += 4) for (let r = 0; r < R; r++) if ((c / 2) % 2 ? r < R - 2 : r > 1) w[r * C + c] = 1; return w; },
+  // tishlar navbatma-navbat yuqoridan va pastdan (avval (c/2)%2 doim 1 edi — barcha tishlar bir tomonda qolardi)
+  "Taroq": () => { const w = new Uint8Array(N); for (let c = 6, t = 0; c < C - 3; c += 4, t++) for (let r = 0; r < R; r++) if (t % 2 ? r > 1 : r < R - 2) w[r * C + c] = 1; return w; },
   "Xona va eshiklar": () => { const w = new Uint8Array(N); for (let c = 0; c < C; c++) { w[4 * C + c] = 1; w[10 * C + c] = 1; } for (let r = 0; r < R; r++) { w[r * C + 8] = 1; w[r * C + 16] = 1; } [[4, 4], [4, 20], [10, 12], [7, 8], [2, 16], [12, 16], [7, 16], [10, 3]].forEach(([r, c]) => w[r * C + c] = 0); return w; },
   "Bo'sh": () => new Uint8Array(N)
 };
 
+/* u ning qo'shnilari. Diagonal qadam faqat ikkala yon katak ham bo'sh bo'lsa — devor burchagidan "sirg'alib" o'tilmaydi */
+function nbrs(u, diag) {
+  const r = Math.floor(u / C), c = u % C, out = [], W = state.walls;
+  for (const [dr, dc] of diag ? D8 : D4) {
+    const y = r + dr, x = c + dc; if (y < 0 || y >= R || x < 0 || x >= C) continue;
+    const v = y * C + x; if (W[v]) continue;
+    if (dr && dc && (W[r * C + x] || W[y * C + c])) continue;
+    out.push(v);
+  }
+  return out;
+}
 function bfs() {
-  const nb = $("diag").checked ? D8 : D4, d = new Int32Array(N).fill(-1), par = new Int32Array(N).fill(-1), order = [], disc = new Int32Array(N).fill(-1);
+  const diag = $("diag").checked, d = new Int32Array(N).fill(-1), par = new Int32Array(N).fill(-1), order = [], disc = new Int32Array(N).fill(-1);
   const ways = new Array(N).fill(0n);
   const q = [state.S]; d[state.S] = 0; ways[state.S] = 1n; disc[state.S] = 0; let head = 0, maxQ = 1;
   const qlen = [];
   while (head < q.length) {
     const u = q[head++]; order.push(u);
-    const r = Math.floor(u / C), c = u % C;
-    for (const [dr, dc] of nb) {
-      const y = r + dr, x = c + dc; if (y < 0 || y >= R || x < 0 || x >= C) continue;
-      const v = y * C + x; if (state.walls[v]) continue;
+    for (const v of nbrs(u, diag)) {
       if (d[v] < 0) { d[v] = d[u] + 1; par[v] = u; disc[v] = order.length; q.push(v); }
       if (d[v] === d[u] + 1) ways[v] += ways[u];
     }
@@ -132,11 +145,14 @@ function bfs() {
   const path = []; if (d[state.F] >= 0) for (let c = state.F; c >= 0; c = par[c]) path.unshift(c);
   // DFS (↑→↓←) yo'li solishtirish uchun
   const seen = new Uint8Array(N), st = [state.S]; seen[state.S] = 1; let dVis = 1;
-  while (st.length) { const u = st[st.length - 1]; if (u === state.F) break; const r = Math.floor(u / C), c = u % C; let nxt = -1; for (const [dr, dc] of nb) { const y = r + dr, x = c + dc; if (y < 0 || y >= R || x < 0 || x >= C) continue; const v = y * C + x; if (!state.walls[v] && !seen[v]) { nxt = v; break; } } if (nxt < 0) st.pop(); else { seen[nxt] = 1; st.push(nxt); dVis++; } }
-  state.res = { d, par, order, disc, ways, path, maxQ, qlen, dfsPath: st.length && st[st.length - 1] === state.F ? st.slice() : [], dVis, fIdx: order.indexOf(state.F) };
+  while (st.length) { const u = st[st.length - 1]; if (u === state.F) break; const nxt = nbrs(u, diag).find(v => !seen[v]); if (nxt === undefined) st.pop(); else { seen[nxt] = 1; st.push(nxt); dVis++; } }
+  const pos = new Int32Array(N).fill(-1); order.forEach((c, k) => pos[c] = k);
+  // F topilguncha (belgilanguncha) belgilangan kataklar: BFS da F gacha navbatga qo'shilganlar, DFS da stekka qo'shilganlar — bir xil o'lchov
+  state.res = { d, par, order, pos, disc, ways, path, maxQ, qlen, dfsPath: st.length && st[st.length - 1] === state.F ? st.slice() : [], dVis, fIdx: pos[state.F], fSeen: pos[state.F] + 1 };
 }
 
 const cs = 760 / C;
+const hashStr = t => { let h = 0; for (let k = 0; k < t.length; k++) h = Math.imul(h, 31) + t.charCodeAt(k) | 0; return (h >>> 0).toString(36); };
 const ctr = c => [(c % C + .5) * cs, (Math.floor(c / C) + .5) * cs];
 function frame(i) {
   const r = state.res, maxD = Math.max(1, ...Array.from(r.d)), done = r.fIdx >= 0 && i > r.fIdx;
@@ -145,24 +161,28 @@ function frame(i) {
   for (let c = 0; c < N; c++) {
     const x = (c % C) * cs, y = Math.floor(c / C) * cs;
     let fill = "var(--bg)", op = 1, txt = "";
-    const idx = r.disc[c] >= 0 ? r.order.indexOf(c) : -1;
+    const idx = r.pos[c];
     if (state.walls[c]) fill = "var(--ink)";
     else if (r.d[c] >= 0 && idx >= 0 && idx < i) { fill = "var(--accent)"; op = .18 + .72 * (1 - r.d[c] / (maxD + 1)); txt = r.d[c]; }
     else if (r.d[c] >= 0 && r.disc[c] <= i && r.disc[c] >= 0) { fill = "var(--hl-soft)"; txt = r.d[c]; }
     if (c === state.S) { fill = "var(--ink)"; op = 1; txt = "S"; } if (c === state.F) { fill = "var(--hl)"; op = 1; txt = "F"; }
-    g += `<rect class="c" data-c="${c}" x="${x}" y="${y}" width="${cs}" height="${cs}" style="fill:${fill};opacity:${op}"/>`;
-    if (txt !== "" && (showNum || txt === "S" || txt === "F")) g += `<text x="${x + cs / 2}" y="${y + cs / 2}" style="${c === state.S || c === state.F ? "fill:var(--panel)" : ""}">${txt}</text>`;
+    g += `<rect data-pk="r${c}" class="c" data-c="${c}" x="${x}" y="${y}" width="${cs}" height="${cs}" style="fill:${fill};opacity:${op.toFixed(3)}"/>`;
+    if (txt !== "" && (showNum || txt === "S" || txt === "F")) g += `<text data-pk="t${c}" x="${x + cs / 2}" y="${y + cs / 2}" style="${c === state.S || c === state.F ? "fill:var(--panel)" : ""}">${txt}</text>`;
   }
-  if ($("showDfs").checked && r.dfsPath.length) g += `<polyline class="dpath" points="${r.dfsPath.map(c => ctr(c).join(",")).join(" ")}"/>`;
-  if (done && r.path.length) g += `<polyline class="path" points="${r.path.map(c => ctr(c).join(",")).join(" ")}"/>`;
-  const svg = $("grid"); svg.setAttribute("viewBox", `0 0 ${C * cs} ${R * cs}`); svg.innerHTML = g;
-
   const cur = i > 0 ? r.order[i - 1] : -1, curD = cur >= 0 ? r.d[cur] : 0;
+  const pts = a => a.map(c => ctr(c).map(v => +v.toFixed(1)).join(",")).join(" ");
+  if ($("showDfs").checked && r.dfsPath.length) g += `<polyline data-pk="dfs" class="dpath" points="${pts(r.dfsPath)}"/>`;
+  // kalit yo'lning o'ziga bog'liq: yo'l o'zgargandagina qaytadan "chiziladi"
+  if (done && r.path.length) g += `<polyline data-pk="p${hashStr(r.path.join("."))}" class="path" pathLength="1" points="${pts(r.path)}"/>`;
+  if (cur >= 0 && i < r.order.length) { const [cx, cy] = ctr(cur);
+    g += `<g data-pk="cur" class="curg" style="transform:translate(${cx.toFixed(1)}px,${cy.toFixed(1)}px)"><circle class="curm" r="${(cs * .42).toFixed(1)}"/><circle class="curm ping" r="${(cs * .42).toFixed(1)}"/></g>`; }
+  const svg = $("grid"); svg.setAttribute("viewBox", `0 0 ${C * cs} ${R * cs}`); patch(svg, g);
+
   $("kVis").textContent = `${Math.min(i, r.order.length)} / ${r.order.length}`;
   const qNow = r.order.filter((c, k) => r.disc[c] <= i && k >= i);
   $("kQ").textContent = `${qNow.length} · ${r.maxQ}`;
   $("kD").textContent = r.d[state.F] < 0 ? "yetib bo'lmaydi" : done ? r.d[state.F] : `≥ ${curD}`;
-  $("queue").innerHTML = qNow.length ? qNow.slice(0, 18).map((c, k) => `<span class="${k === 0 ? "hl" : ""}">(${Math.floor(c / C)},${c % C}) d=${r.d[c]}</span>`).join("") + (qNow.length > 18 ? `<span class="empty">… +${qNow.length - 18}</span>` : "") : `<span class="empty">bo'sh</span>`;
+  patch($("queue"), qNow.length ? qNow.slice(0, 18).map((c, k) => `<span data-pk="q${c}" class="${k === 0 ? "hl" : ""}">(${Math.floor(c / C)},${c % C}) d=${r.d[c]}</span>`).join("") + (qNow.length > 18 ? `<span data-pk="more" class="empty">… +${qNow.length - 18}</span>` : "") : `<span data-pk="none" class="empty">bo'sh</span>`);
   $("gridTitle").textContent = `Xarita ${R}×${C} · qadam ${i} / ${r.order.length}${cur >= 0 ? ` · joriy qatlam d = ${curD}` : ""}`;
   // qatlamlar grafigi
   const layers = []; r.order.slice(0, i).forEach(c => layers[r.d[c]] = (layers[r.d[c]] || 0) + 1);
@@ -181,7 +201,7 @@ function renderStatic() {
   $("cmp").innerHTML = `<tr><th></th><th>BFS</th><th>DFS (↑→↓←)</th></tr>
     <tr><td>Tuzilma</td><td class="mono">navbat</td><td class="mono">stek</td></tr>
     <tr><td>Yo'l uzunligi</td><td class="n">${r.d[state.F] >= 0 ? r.d[state.F] : "—"}</td><td class="n">${r.dfsPath.length ? r.dfsPath.length - 1 : "—"}</td></tr>
-    <tr><td>F gacha ochilgan</td><td class="n">${r.fIdx >= 0 ? r.fIdx + 1 : reach}</td><td class="n">${r.dVis}</td></tr>
+    <tr><td>F topilguncha belgilangan</td><td class="n">${r.fIdx >= 0 ? r.fSeen : reach}</td><td class="n">${r.dVis}</td></tr>
     <tr><td>Kafolat</td><td>eng qisqa</td><td>faqat qandaydir yo'l</td></tr>`;
   $("stats").innerHTML = `
     <dt>Bo'sh kataklar</dt><dd>${free} / ${N}</dd>
@@ -204,7 +224,7 @@ $("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
 $("prevBtn").addEventListener("click", () => pl.prev());
 $("resetBtn").addEventListener("click", () => pl.reset());
 $("endBtn").addEventListener("click", () => { pl.stop(); pl.set(state.res.order.length); });
-$("speed").addEventListener("input", () => { if (pl.playing) { pl.stop(); pl.play(); } });
+playerKeys({ play: $("playBtn"), next: $("nextBtn"), prev: $("prevBtn"), reset: $("resetBtn"), end: $("endBtn") });
 ["diag"].forEach(id => $(id).addEventListener("change", () => recompute(true)));
 ["showDfs", "showNum"].forEach(id => $(id).addEventListener("change", () => pl.set(pl.i)));
 $("toolSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.tool = b.dataset.t; document.querySelectorAll("#toolSeg button").forEach(x => x.classList.toggle("on", x === b)); });
@@ -220,7 +240,7 @@ $("grid").addEventListener("pointerdown", e => {
   else if (!state.walls[c]) { if (state.tool === "S" && c !== state.F) state.S = c; if (state.tool === "F" && c !== state.S) state.F = c; recompute(true); }
 });
 $("grid").addEventListener("pointermove", e => { if (paint === null) return; const c = cellAt(e); if (c < 0 || c === state.S || c === state.F || state.walls[c] === paint) return; state.walls[c] = paint; recompute(true); });
-$("grid").addEventListener("pointerup", () => paint = null);
+["pointerup", "pointercancel"].forEach(t => $("grid").addEventListener(t, () => paint = null));
 
 state.walls = PRESETS["Xona va eshiklar"](); state.walls[state.S] = 0; state.walls[state.F] = 0;
 recompute(false);

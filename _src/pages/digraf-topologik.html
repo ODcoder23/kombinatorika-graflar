@@ -48,7 +48,8 @@ svg.graph .nd.k5 circle { fill: light-dark(#e3e3f6, #2b2b4b); stroke: light-dark
     </div>
     <div class="field"><label for="speed">Kahn animatsiyasi tezligi</label><input type="range" id="speed" min="60" max="920" value="420" style="width:100%" aria-label="Tezlik"></div>
     <div class="btns"><button class="btn ghost" id="resetBtn" aria-label="Boshiga">⟲</button><button class="btn ghost" id="prevBtn" aria-label="Orqaga">←</button><button class="btn ghost" id="nextBtn" aria-label="Oldinga">→</button><button class="btn acc" id="playBtn">▶ Topologik saralash</button></div>
-    <p class="hint">Bo'sh joyni bosing — tugun. Ikki tugunni ketma-ket bosing — yoy u → v (qayta bosish olib tashlaydi; bir tugunni ikki marta bosish — sirtmoq). Tugunni sudrab joyini o'zgartiring.</p>
+    <div class="keys"><kbd>Probel</kbd> ijro/pauza · <kbd>←</kbd> <kbd>→</kbd> qadam · <kbd>Home</kbd> <kbd>End</kbd></div>
+    <p class="hint">Bo'sh joyni bosing — tugun. Ikki tugunni ketma-ket bosing — yoy u → v (qayta bosish olib tashlaydi; bir tugunni ikki marta bosish — sirtmoq). Tanlovni bekor qilish — bo'sh joyni bosing yoki <kbd>Esc</kbd>. Tugunni sudrab joyini o'zgartiring.</p>
   </div>
 
   <div>
@@ -214,7 +215,7 @@ const rnN = () => Math.max(2, Math.min(14, +$("rn").value || 8)), rnP = () => Ma
 const lowLabels = n => Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i));
 $("rndBtn").addEventListener("click", () => { const n = rnN(), p = rnP(), e = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j && Math.random() < p) e.push({ u: i, v: j }); setG({ pos: circlePos(n, W, H), labels: lowLabels(n), edges: e }); });
 $("dagBtn").addEventListener("click", () => {
-  const n = rnN(), p = Math.max(rnP(), 0.25), perm = [...Array(n).keys()].sort(() => Math.random() - 0.5), e = [];
+  const n = rnN(), p = rnP(), perm = shuffle([...Array(n).keys()]), e = [];
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Math.random() < p) e.push({ u: perm[i], v: perm[j] });
   setG({ pos: circlePos(n, W, H), labels: lowLabels(n), edges: e });
 });
@@ -297,12 +298,18 @@ function analyze(G) {
 }
 const cycEdges = (R, vs) => vs.map((v, i) => R.edgeOf(v, vs[(i + 1) % vs.length]));
 const lab = i => esc(state.G.labels[i]);
+/* sikl yozuvi: bitta harfli yorliqlar qo'shib yoziladi (abca), uzunlarida ajratgich (00→01→10→00) */
+const cycTxt = vs => { const all = [...vs, vs[0]]; return all.every(v => state.G.labels[v].length === 1) ? all.map(lab).join("") : all.map(lab).join("→"); };
 const seqTxt = (vs, close) => vs.map(lab).join(" → ") + (close ? " → " + lab(vs[0]) : "");
 
 /* ===== Graf chizish ===== */
+/* Ajratilgan zanjirni boshidan "chizish": avval belgisiz chizib uslubni yangilaymiz, keyin belgilaymiz */
+function showHl(h) { state.hl = null; redraw(); $("graph").getBoundingClientRect(); state.hl = h; renderCycles(); redraw(); }
 function redraw() {
   const G = state.G, R = state.R; if (!R) return;
-  const hlE = state.hl ? new Set(state.hl.edges) : null;
+  const hlE = state.hl ? new Map() : null;
+  if (hlE) state.hl.edges.forEach((j, k) => { if (j >= 0 && !hlE.has(j)) hlE.set(j, k); });
+  const hlStep = hlE ? Math.min(.32, 2.6 / Math.max(1, hlE.size)) : 0;
   let nodeCls = () => "", edgeCls = () => "", tag = () => "", legend = "", info = "";
   if (state.view === "kbk") {
     let ci = 0; const col = R.comps.map((c, i) => R.nontriv[i] ? "k" + (ci++ % 6) : "");
@@ -315,7 +322,8 @@ function redraw() {
     const i0 = state.ti, s = i0 ? R.steps[i0 - 1] : null, removed = new Set(s ? s.order : []), queue = new Set(i0 < R.steps.length ? R.steps[i0].queue : []);
     const deg = s ? s.deg : R.din, pos = new Map((s ? s.order : []).map((v, k) => [v, k + 1]));
     const end = i0 >= R.steps.length, cyc = end && R.kCycle ? new Set(cycEdges(R, R.kCycle)) : null;
-    nodeCls = i => s && s.u === i ? "hl" : removed.has(i) ? "on" : queue.has(i) ? "soft" : "";
+    const bumped = new Set(s ? s.dec : []);
+    nodeCls = i => (s && s.u === i ? "hl cur" : removed.has(i) ? "on" : queue.has(i) ? "soft" : "") + (bumped.has(i) && !removed.has(i) ? " bump" : "");
     edgeCls = j => cyc && cyc.has(j) ? "hl" : removed.has(G.edges[j].u) ? "dim" : "";
     tag = i => removed.has(i) ? "#" + pos.get(i) : "deg⁻ " + deg[i];
     legend = `<span style="--c:var(--accent)">Tartibga qo'yilgan</span><span style="--c:var(--hl)">Hozir olindi</span><span style="--c:var(--accent-soft)">Navbatda (deg⁻ = 0)</span><span style="--c:var(--panel)">Yorliq: #o'rin yoki qolgan deg⁻</span>`;
@@ -331,17 +339,19 @@ function redraw() {
   }
   drawGraph($("graph"), G, { W, H, weights: true,
     nodeCls: i => nodeCls(i) + (i === ed.sel ? " sel" : ""),
-    edgeCls: j => hlE ? (hlE.has(j) ? "hl" : "dim") : edgeCls(j), tag, empty: "Bo'sh joyni bosib tugun qo'shing" });
+    edgeCls: j => hlE ? (hlE.has(j) ? "hl" : "dim") : edgeCls(j),
+    edgeStyle: j => hlE && hlE.has(j) ? `animation-delay:${(hlE.get(j) * hlStep).toFixed(2)}s;animation-fill-mode:backwards` : "",
+    tag, empty: "Bo'sh joyni bosib tugun qo'shing" });
   $("legend").innerHTML = legend;
-  $("gInfo").innerHTML = ed.sel >= 0 ? `${lab(ed.sel)} tanlandi: endi yoy oxirini bosing` : state.mode === "del" ? "Tugun yoki yoyni bosib o'chiring" : state.hl ? `Ajratilgan: ${state.hl.text} <button class="btn ghost sm" id="hlOff">bekor qilish</button>` : info;
+  $("gInfo").innerHTML = ed.sel >= 0 ? `${lab(ed.sel)} tanlandi: endi yoy oxirini bosing (o'zini bosish — sirtmoq; bo'sh joy yoki Esc — bekor qilish)` : state.mode === "del" ? "Tugun yoki yoyni bosib o'chiring" : state.hl ? `Ajratilgan: ${state.hl.text} <button class="btn ghost sm" id="hlOff">bekor qilish</button>` : info;
   const off = $("hlOff"); if (off) off.onclick = () => { state.hl = null; renderCycles(); redraw(); };
 }
 
 /* ===== Kahn animatsiyasi ===== */
 function frame(i) {
   state.ti = i; const R = state.R;
-  $("order").innerHTML = (i ? R.steps[i - 1].order.map((v, k) => `<span class="${k === i - 1 ? "hl" : ""}">${lab(v)}</span>`).join("") : "") +
-    (i >= R.steps.length && R.kCycle ? `<span class="empty">… navbat bo'sh: ${R.n - R.order.length} ta tugun tartiblanmadi</span>` : !i ? `<span class="empty">Tartib bo'sh — ▶ ni bosing</span>` : "");
+  patch($("order"), (i ? R.steps[i - 1].order.map((v, k) => `<span data-pk="o${v}" class="${k === i - 1 ? "hl" : ""}">${lab(v)}</span>`).join("") : "") +
+    (i >= R.steps.length && R.kCycle ? `<span class="empty">… navbat bo'sh: ${R.n - R.order.length} ta tugun tartiblanmadi</span>` : !i ? `<span class="empty">Tartib bo'sh — ▶ ni bosing</span>` : ""));
   document.querySelectorAll("#kahn tr[data-i]").forEach(tr => tr.classList.toggle("cur", +tr.dataset.i === i - 1));
   if (state.view === "topo") redraw();
 }
@@ -350,6 +360,7 @@ $("playBtn").addEventListener("click", () => { if (state.view !== "topo") setVie
 $("nextBtn").addEventListener("click", () => { if (state.view !== "topo") setView("topo"); pl.stop(); pl.next(); });
 $("prevBtn").addEventListener("click", () => { if (state.view !== "topo") setView("topo"); pl.prev(); });
 $("resetBtn").addEventListener("click", () => { if (state.view !== "topo") setView("topo"); pl.reset(); });
+playerKeys({ play: $("playBtn"), next: $("nextBtn"), prev: $("prevBtn"), reset: $("resetBtn"), end: { click: () => { if (state.view !== "topo") setView("topo"); pl.stop(); pl.set(state.R.steps.length); } } });
 
 /* ===== Matritsa ===== */
 const KS = [1, 2, 3, 4, 5, "R"];
@@ -375,8 +386,13 @@ function renderMatrix() {
     M.map((r, i) => `<tr><th>${lab(i)}</th>${r.map((x, j) => `<td data-i="${i}" data-j="${j}" class="${i === ci && j === cj ? "sel" : x ? "nz" : ""}">${x}</td>`).join("")}<th>${r.reduce((a, b) => a + b, 0)}</th></tr>`).join("") +
     (k === 1 ? `<tr><th>Σ</th>${M[0].map((_, j) => `<th>${M.reduce((s, r) => s + r[j], 0)}</th>`).join("")}<th>${G.edges.length}</th></tr>` : "");
   const tr = k === "R" ? null : M.reduce((s, r, i) => s + r[i], 0);
-  $("matTitle").textContent = k === "R" ? "Erishuvchanlik matritsasi R = sign(I + A + … + Aⁿ⁻¹)" : k === 1 ? "Qo'shnilik matritsasi A (simmetrik emas!)" : `A${sup(k)}: uzunligi ${k} bo'lgan marshrutlar soni`;
-  let note = k === 1 ? `a<sub>ij</sub> = 1 ⇔ i → j. Satr yig'indisi — deg⁺, ustun yig'indisi — deg⁻. ` : k === "R" ? `r<sub>ij</sub> = 1 ⇔ i ⇝ j. R simmetrik bo'lsa — digraf kuchli bog'langan${R.comps.length === 1 ? " (hozir shunday)" : " (hozir emas)"}. ` : `Iz tr(A${sup(k)}) = ${tr} — uzunligi ${k} bo'lgan yopiq marshrutlar soni${tr === 0 ? "" : ""}. `;
+  const symA = R.adj.every((r, i) => r.every((x, j) => x === R.adj[j][i]));
+  $("matTitle").textContent = k === "R" ? "Erishuvchanlik matritsasi R = sign(I + A + … + Aⁿ⁻¹)" : k === 1 ? `Qo'shnilik matritsasi A (${symA ? "bu digrafda simmetrik: har bir yoyning teskarisi bor" : "simmetrik emas"})` : `A${sup(k)}: uzunligi ${k} bo'lgan marshrutlar soni`;
+  const symR = R.reach.every((r, i) => r.every((x, j) => x === R.reach[j][i]));
+  let note = k === 1 ? `a<sub>ij</sub> = 1 ⇔ i → j. Satr yig'indisi — deg⁺, ustun yig'indisi — deg⁻. `
+    : k === "R" ? `r<sub>ij</sub> = 1 ⇔ i ⇝ j. <b>R ning barcha elementlari 1</b> ⇔ digraf kuchli bog'langan${R.comps.length === 1 ? " (hozir shunday)" : " (hozir emas)"}. ` +
+      `R simmetrik bo'lishi kamroq narsani bildiradi: KBK lar orasida yoy yo'q, ya'ni har bir kuchsiz komponenta kuchli bog'langan${symR ? " (hozir R simmetrik)" : ""}; masalan, a ⇄ b va c ⇄ d alohida turganda R simmetrik, lekin digraf kuchli bog'langan emas. `
+    : `Iz tr(A${sup(k)}) = ${tr} — uzunligi ${k} bo'lgan yopiq marshrutlar soni. `;
   if (state.cell) {
     const [i, j] = state.cell;
     if (k === "R") {
@@ -398,16 +414,15 @@ $("chart").addEventListener("mousemove", e => { const i = e.target.dataset && e.
 $("chart").addEventListener("mouseleave", ct.hide);
 $("cycList").addEventListener("click", e => {
   const b = e.target.closest("button[data-c]"); if (!b) return; const c = +b.dataset.c, R = state.R;
-  if (state.hl && state.hl.cyc === c) state.hl = null;
-  else state.hl = { cyc: c, edges: cycEdges(R, R.cycles[c]), text: "oddiy sikl " + seqTxt(R.cycles[c], true) };
-  renderCycles(); redraw();
+  if (state.hl && state.hl.cyc === c) { state.hl = null; renderCycles(); redraw(); }
+  else showHl({ cyc: c, edges: cycEdges(R, R.cycles[c]), text: "oddiy sikl " + seqTxt(R.cycles[c], true) });
 });
 function renderCycles() {
   const R = state.R, cy = R.cycles, maxL = Math.max(1, ...cy.map(c => c.length));
   lenRows = Array.from({ length: maxL }, (_, k) => cy.filter(c => c.length === k + 1).length);
   barChart($("chart"), { W: 560, H: 200, labels: lenRows.map((_, k) => k + 1), values: lenRows, xlabel: "Sikl uzunligi (yoylar soni)", ymin: 1, yfmt: v => Number.isInteger(v) ? v : "" });
   $("cycTitle").textContent = `Oddiy sikllar (konturlar): ${cy.length}${R.trunc ? "+" : ""} ta`;
-  $("cycList").innerHTML = cy.slice(0, 48).map((c, i) => `<button data-c="${i}" class="${state.hl && state.hl.cyc === i ? "on" : ""}">${c.map(lab).join("")}${lab(c[0])}</button>`).join("") + (cy.length > 48 ? `<span class="hint" style="margin:0">… yana ${cy.length - 48} ta</span>` : "");
+  $("cycList").innerHTML = cy.slice(0, 48).map((c, i) => `<button data-c="${i}" class="${state.hl && state.hl.cyc === i ? "on" : ""}">${cycTxt(c)}</button>`).join("") + (cy.length > 48 ? `<span class="hint" style="margin:0">… yana ${cy.length - 48} ta</span>` : "");
   $("cycNote").innerHTML = cy.length
     ? `Sikl ustiga bosing — grafda ajratiladi. Har bir oddiy sikl o'zining eng kichik tugunidan boshlab bir marta sanalgan. Eng qisqa sikl (digraf belbog'i) — <b>${cy[0].length}</b>${cy[0].length <= 2 ? " (digrafda 1 — sirtmoq, 2 — u ⇄ v bo'lishi mumkin)" : ""}.`
     : `Sikl yo'q — digraf <b>sikllarsiz (DAG)</b>. Lemma: agar har bir tugunda deg⁺ ≥ 1 bo'lsa, sikl albatta bor edi; demak bu yerda kamida bitta quyilish bor (${R.dout.map((d, i) => d ? null : lab(i)).filter(Boolean).join(", ") || "—"}).`;
@@ -470,7 +485,7 @@ function renderTour() {
     ${hp !== null ? `Bu turnirda jami <b>${fmt(hp)}</b> ta Gamilton zanjiri bor${hp > 1 ? " — „reyting” yagona emas" : " — reyting yagona (tranzitiv turnir)"}.` : ""}
     „Qirol” ${lab(king)} (${mx} ochko) boshqa har bir o'yinchini bevosita yoki bitta oraliq orqali yutgan: ${isKing ? '<span class="ck">✓ Landau</span>' : '<span class="no">✗</span>'}.
     <br><button class="btn ghost sm" id="redeiHl" style="margin-top:8px">Zanjirni grafda ko'rsatish</button></div>`;
-  $("redeiHl").onclick = () => { state.hl = state.redei; renderCycles(); redraw(); };
+  $("redeiHl").onclick = () => showHl(state.redei);
 }
 
 /* ===== De Breyn ===== */
@@ -479,8 +494,9 @@ function deBruijn(k, n) {
   const db = (t, p) => { if (t > n) { if (n % p === 0) for (let j = 1; j <= p; j++) seq.push(a[j]); } else { a[t] = a[t - p]; db(t + 1, p); for (let j = a[t - p] + 1; j < k; j++) { a[t] = j; db(t + 1, t); } } };
   db(1, 1); return seq;
 }
+const dbKN = () => ({ k: Math.max(2, Math.min(4, Math.round(+$("dbk").value) || 2)), n: Math.max(2, Math.min(4, Math.round(+$("dbn").value) || 2)) });
 function renderDB() {
-  const k = Math.max(2, Math.min(4, +$("dbk").value || 2)), n = Math.max(2, Math.min(4, +$("dbn").value || 2));
+  const { k, n } = dbKN();
   const cyc = deBruijn(k, n), lin = cyc.concat(cyc.slice(0, n - 1)).join(""), N = k ** n;
   const wins = []; for (let i = 0; i + n <= lin.length; i++) wins.push(lin.slice(i, i + n));
   const uniq = new Set(wins).size;
@@ -492,7 +508,7 @@ function renderDB() {
   $("dbLoad").disabled = m > 16; $("dbLoad").textContent = m > 16 ? `B(${k}, ${n}) muharrir uchun katta (${m} tugun)` : `B(${k}, ${n}) grafini muharrirga yuklash (${m} tugun, ${N} yoy)`;
 }
 ["dbk", "dbn"].forEach(id => $(id).addEventListener("input", renderDB));
-$("dbLoad").addEventListener("click", () => { const k = +$("dbk").value, n = +$("dbn").value; setG(dbGraph(k, n)); setView("kbk"); });
+$("dbLoad").addEventListener("click", () => { const { k, n } = dbKN(); if (k ** (n - 1) > 16) return; setG(dbGraph(k, n)); setView("kbk"); });
 
 /* ===== Asosiy render ===== */
 function render() {
@@ -521,7 +537,7 @@ function render() {
   else { const unb = G.pos.map((_, i) => i).filter(i => R.dout[i] !== R.din[i]); ev = `Eyler sharti buzilgan: deg⁺ ≠ deg⁻ bo'lgan tugunlar — ${unb.map(i => `${lab(i)} (${R.dout[i]}/${R.din[i]})`).join(", ")}. Sikl uchun hammasida tenglik, zanjir uchun aynan bitta „+1” va bitta „−1” kerak.`; }
   $("euler").className = "verdict " + (ok ? "vok" : "vno");
   $("euler").innerHTML = ev + (src.length || snk.length ? `<br>Manbalar (deg⁻ = 0): ${src.map(lab).join(", ") || "yo'q"}; quyilishlar (deg⁺ = 0): ${snk.map(lab).join(", ") || "yo'q"}.` : "");
-  if ($("eulHl")) $("eulHl").onclick = () => { state.hl = { edges: R.euler.edges, text: "Eyler " + (R.euler.cycle ? "sikli" : "zanjiri") }; renderCycles(); redraw(); };
+  if ($("eulHl")) $("eulHl").onclick = () => showHl({ edges: R.euler.edges, text: "Eyler " + (R.euler.cycle ? "sikli" : "zanjiri") });
 
   // Kahn jadvali
   $("kahn").innerHTML = `<tr><th>#</th><th>Navbat</th><th>Olindi</th><th>deg⁻ kamaydi</th></tr>` +
@@ -532,8 +548,7 @@ function render() {
     ? `Qolgan har bir tugunga qolganlardan yoy kiradi, shuning uchun orqaga yurib sikl topamiz: <b>${seqTxt(R.kCycle, true)}</b>. DAG ⇔ topologik tartib mavjud.`
     : `Har qadamda kirish darajasi 0 bo'lgan (manba) tugun olinadi va uning yoylari o'chiriladi — qolgan DAG da yana manba bor (induksiya). Barcha yoylar tartibda „chapdan o'ngga” yo'nalgan.`) +
     (state.note ? "<br>" + state.note : "") + " Bir nechta manba bo'lsa, eng kichik tugun olinadi; tartib yagona bo'lmasligi mumkin.";
-  pl.stop(); state.ti = R.steps.length;
-  frame(state.ti);
+  pl.stop(); pl.set(R.steps.length); // pleer orqali: pl.i ham yangilanadi
 
   redraw();
   renderMatrix(); renderCycles(); renderCond(); renderTour();

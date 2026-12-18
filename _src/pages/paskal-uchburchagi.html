@@ -9,12 +9,13 @@
 :root { --accent: light-dark(#8a4b14, #e5a564); --accent-soft: light-dark(#f4e6d6, #3a2a1a); --bar: light-dark(#e2c3a0, #6b4a2a); --hl: light-dark(#1f5fa8, #7fb2ee); --hl-soft: light-dark(#dde8f6, #1f2f45); }
 svg.tri { width: 100%; height: auto; display: block; }
 svg.tri .c { cursor: pointer; }
-svg.tri .c rect { stroke: var(--panel); stroke-width: 1; }
+svg.tri .c rect { stroke: var(--panel); stroke-width: 1; transition: fill .35s, stroke .25s, stroke-width .25s; }
+svg.tri .c text { transition: fill .35s; }
 svg.tri .c text { font-family: var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 svg.tri .c.sel rect { stroke: var(--ink); stroke-width: 2.5; }
 svg.tri .c.mark rect { stroke: var(--hl); stroke-width: 2.5; }
 svg.grid line { stroke: var(--line); }
-svg.grid .path { fill: none; stroke: var(--hl); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+svg.grid .path { fill: none; stroke: var(--hl); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: draw 1.1s cubic-bezier(.45,0,.25,1); }
 svg.grid circle { fill: var(--ink); }
 svg.grid text { font: 11px var(--f-mono); fill: var(--muted); }
 .terms { font: 15px/2 var(--f-display); font-style: italic; overflow-wrap: anywhere; }
@@ -170,11 +171,11 @@ function drawTri() {
     const sel = n === state.n && k === state.k, mark = mk.has(n + "," + k);
     const s = v.toString(), fs = Math.min(13, cs * 1.5 / Math.max(2, s.length));
     const txtCol = state.mod && r !== 0 && !sel ? "var(--panel)" : "var(--ink)";
-    g += `<g class="c ${sel ? "sel" : ""} ${mark ? "mark" : ""}" data-n="${n}" data-k="${k}"><rect x="${x - cs / 2 + .5}" y="${y}" width="${cs - 1}" height="${ch - 1}" rx="${Math.min(5, cs / 6)}" style="fill:${sel ? "var(--hl-soft)" : fill}"/>` +
+    g += `<g data-pk="c${n}-${k}" class="c ${sel ? "sel" : ""} ${mark ? "mark" : ""}" data-n="${n}" data-k="${k}"><rect x="${x - cs / 2 + .5}" y="${y}" width="${cs - 1}" height="${ch - 1}" rx="${Math.min(5, cs / 6)}" style="fill:${sel ? "var(--hl-soft)" : fill}"/>` +
       (showNum && fs >= 6 ? `<text x="${x}" y="${y + ch / 2}" style="font-size:${fs}px;fill:${txtCol}">${s}</text>` : "") + `</g>`;
   }
   $("tri").setAttribute("viewBox", `0 0 ${W} ${H}`);
-  $("tri").innerHTML = g;
+  patch($("tri"), g); // kataklar saqlanadi — rang o'zgarishi silliq
   $("triTitle").textContent = `Paskal uchburchagi · ${N} qator${state.mod ? ` · mod ${state.mod} bo'yicha bo'yalgan` : ""}`;
   $("legend").innerHTML = state.mod
     ? Array.from({ length: state.mod }, (_, r) => `<span style="--c:${r === 0 ? "var(--grid)" : PAL[(r - 1) % PAL.length + 1]}">qoldiq ${r}</span>`).join("") + `<span style="--c:var(--hl)">Naqsh kataklari</span>`
@@ -202,10 +203,10 @@ function drawGrid() {
   for (let j = 0; j <= rows; j++) g += `<line x1="${ox}" y1="${oy + j * cell}" x2="${ox + cols * cell}" y2="${oy + j * cell}"/>`;
   let x = 0, y = 0, d = `M${ox},${oy + rows * cell}`;
   state.path.forEach(s => { if (s === "R") x++; else y++; d += `L${ox + x * cell},${oy + (rows - y) * cell}`; });
-  g += `<path class="path" d="${d}"/><circle cx="${ox}" cy="${oy + rows * cell}" r="5"/><circle cx="${ox + cols * cell}" cy="${oy}" r="5"/>`;
+  g += `<path data-pk="p${state.path.join("")}" class="path" pathLength="1" d="${d}"/><circle cx="${ox}" cy="${oy + rows * cell}" r="5"/><circle cx="${ox + cols * cell}" cy="${oy}" r="5"/>`;
   g += `<text x="${ox}" y="${oy + rows * cell + 16}">(0,0)</text><text x="${ox + cols * cell}" y="${oy - 6}" text-anchor="end">(${cols},${rows})</text>`;
   $("grid").setAttribute("viewBox", `0 0 ${Math.max(W, ox * 2 + cols * cell)} ${H}`);
-  $("grid").innerHTML = g;
+  patch($("grid"), g); // yangi yo'l chizilib boriladi, eskisi qayta chizilmaydi
   $("gridNote").innerHTML = `(0,0) dan (${cols},${rows}) gacha faqat o'ngga (R) va yuqoriga (U) yurib boriladi. Har bir yo'l — ${n} ta qadamdan iborat so'z, unda ${k} ta R:
     <span class="mono">${state.path.join("")}</span>. R larning o'rnini tanlash yetarli: <b>C(${n}, ${k}) = ${big(C(n, k))}</b> ta yo'l.`;
 }
@@ -217,7 +218,9 @@ function render(sync = true, syncSel = true) {
   if (syncSel) { $("selN").value = n; $("selK").value = k; }
   document.querySelectorAll("#modSeg button").forEach(b => b.classList.toggle("on", +b.dataset.m === state.mod));
   document.querySelectorAll("#pat button").forEach(b => b.classList.toggle("on", b.dataset.p === state.pat));
-  const a = BigInt(Math.round(+$("aNum").value || 0)), b = BigInt(Math.round(+$("bNum").value || 0));
+  // 1e400 kabi qiymatlar Infinity beradi va BigInt() xato tashlaydi — chegaralaymiz
+  const num = id => { const x = Math.round(+$(id).value); return BigInt(Number.isFinite(x) ? Math.max(-1e6, Math.min(1e6, x)) : 0); };
+  const a = num("aNum"), b = num("bNum");
   const v = C(n, k), odd = rowsB[n].filter(x => x % 2n).length, ab = (a + b) ** BigInt(n);
   $("kC").textContent = big(v); $("kCL").textContent = `C(${n}, ${k})`;
   $("kRow").textContent = big(2n ** BigInt(n)); $("kRowL").textContent = `${n}-qator yig'indisi 2${sup(n)}`;
@@ -226,7 +229,7 @@ function render(sync = true, syncSel = true) {
   drawTri();
 
   // Binom
-  const termTxt = j => { const p = n - j, q = j; return `${C(n, j) === 1n ? "" : `<b>${big(C(n, j))}</b>·`}${p ? "a" + (p > 1 ? sup(p) : "") : ""}${q ? "b" + (q > 1 ? sup(q) : "") : ""}`; };
+  const termTxt = j => { const p = n - j, q = j, vars = `${p ? "a" + (p > 1 ? sup(p) : "") : ""}${q ? "b" + (q > 1 ? sup(q) : "") : ""}`; return C(n, j) === 1n ? (vars || "1") : `<b>${big(C(n, j))}</b>` + (vars ? "·" + vars : ""); };
   const shown = n <= 12 ? rowsB[n].map((_, j) => termTxt(j)) : [termTxt(0), termTxt(1), termTxt(2), "…", termTxt(n - 1), termTxt(n)];
   $("terms").innerHTML = `(a + b)${sup(n)} = ` + shown.join(" + ").replace(/\+ … \+/, "+ … +");
   let sum = 0n; rowsB[n].forEach((c, j) => sum += c * a ** BigInt(n - j) * b ** BigInt(j));
@@ -243,7 +246,7 @@ function render(sync = true, syncSel = true) {
   let fib = 0n; for (let j = 0; j <= n - j; j++) fib += C(n - j, j);
   const F = [0n, 1n]; for (let i = 2; i <= n + 2; i++) F.push(F[i - 1] + F[i - 2]);
   $("ids").innerHTML = `
-    <dt>Paskal qoidasi</dt><dd>C(${n - 1},${k - 1}) + C(${n - 1},${k}) = ${big(pas)} ${ck(pas, v)}</dd>
+    <dt>Paskal qoidasi</dt><dd>${n > 0 ? `C(${n - 1},${k - 1}) + C(${n - 1},${k}) = ${big(pas)} ${ck(pas, v)}` : "C(0,0) = 1 — boshlang'ich qator (qoida n ≥ 1 da ishlaydi)"}</dd>
     <dt>Simmetriya</dt><dd>C(${n},${k}) = C(${n},${n - k}) = ${big(C(n, n - k))} ${ck(C(n, n - k), v)}</dd>
     <dt>Qator yig'indisi</dt><dd>Σ C(${n},j) = 2${sup(n)} = ${big(2n ** BigInt(n))} ${ck(rowsB[n].reduce((x, y) => x + y, 0n), 2n ** BigInt(n))}</dd>
     <dt>Ishorali yig'indi</dt><dd>Σ (−1)ʲ C(${n},j) = ${alt} ${ck(alt, n ? 0n : 1n)}</dd>
@@ -251,10 +254,14 @@ function render(sync = true, syncSel = true) {
     <dt>Xokkey tayoqchasi</dt><dd>${k > 0 ? `Σ<sub>i=${k - 1}..${n - 1}</sub> C(i,${k - 1}) = ${big(hs)} ${ck(hs, v)}` : "k ≥ 1 tanlang"}</dd>
     <dt>Fibonachchi</dt><dd>Σ C(${n}−j, j) = F${sub(n + 1)} = ${big(fib)} ${ck(fib, F[n + 1])}</dd>
     <dt>Toq sonlar (Lukas)</dt><dd>2^(${n} ning ikkilikdagi 1 lari: ${n.toString(2)}) = ${2 ** [...n.toString(2)].filter(c => c === "1").length} ${ck(BigInt(odd), BigInt(2 ** [...n.toString(2)].filter(c => c === "1").length))}</dd>`;
-  $("codeNote").innerHTML = `${N} qatorli uchburchak uchun ${fmt(N * (N - 1) / 2)} ta qo'shish yetarli. Faktorial orqali hisoblashda ${n}! = ${big(factB(n))} kabi ulkan oraliq sonlar paydo bo'ladi, Paskal usulida esa hech bir oraliq son javobdan katta bo'lmaydi.`;
+  // r-qatorda r − 1 ta ichki son bor (r ≥ 2): Σ (r − 1) = (N − 1)(N − 2)/2
+  const mid = rowsB[n][Math.floor(n / 2)];
+  $("codeNote").innerHTML = `${N} qatorli uchburchak (0…${N - 1}-qatorlar) uchun <b>${fmt((N - 1) * (N - 2) / 2)}</b> ta qo'shish yetarli: r-qatorda chetdagi ikkita 1 dan tashqari r − 1 ta son qo'shiladi. ` +
+    `Faqat C(${n}, ${k}) kerak bo'lsa, ${fmt(k * (n - k))} ta qo'shish kifoya (k × (n − k) to'rdagi yo'llar soni kabi). ` +
+    `Faktorial orqali hisoblashda ${n}! = ${big(factB(n))} kabi ulkan oraliq sonlar paydo bo'ladi; Paskal usulida esa oraliq sonlar ${n}-qatordagi eng katta son C(${n}, ${Math.floor(n / 2)}) = ${big(mid)} dan oshmaydi` +
+    `${v < mid ? ` (javobdan katta bo'lishi mumkin: C(${n}, ${k}) = ${big(v)})` : ""}.`;
 
   // Jadval
-  const pa = Number(a), pb = Number(b), p = pa + pb ? pb / (pa + pb) : 0;
   let t = `<thead><tr><th>k</th><th>C(${n}, k)</th><th>Had C·a${sup("n−k")}·b${sup("k")}</th>${state.mod ? `<th>mod ${state.mod}</th>` : ""}<th>Ulush C/2ⁿ</th><th class="l">Grafik</th></tr></thead><tbody>`;
   const mx = rowsB[n].reduce((x, y) => y > x ? y : x, 0n);
   rowsB[n].forEach((c, j) => {

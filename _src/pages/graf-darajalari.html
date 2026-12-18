@@ -129,18 +129,20 @@ $("rndBtn").addEventListener("click", () => {
   state.G = { pos: circlePos(n, W, H), labels: Array.from({ length: n }, (_, i) => LET(i)), edges: e, directed: false }; state.preset = null; $("multi").checked = false; render();
 });
 
+/* Havel–Hakimi. Tugun indekslari kiritilgan tartibda saqlanadi: i-son → LET(i) tugun
+   (avval saralangan tartib bo'yicha belgilanib, A doim eng katta darajali bo'lib qolardi). */
 function havelHakimi(seq) {
-  const steps = [], s = seq.slice().sort((a, b) => b - a), sum = s.reduce((a, b) => a + b, 0);
-  if (sum % 2) return { ok: false, steps: [{ seq: s.slice(), note: `Yig'indi ${sum} toq — lemma bo'yicha mumkin emas` }] };
-  const arr = s.map((d, i) => ({ d, i })), edges = [];
+  const steps = [], sum = seq.reduce((a, b) => a + b, 0);
+  if (sum % 2) return { ok: false, steps: [{ seq: seq.slice().sort((a, b) => b - a), note: `Yig'indi ${sum} toq — lemma bo'yicha mumkin emas` }] };
+  const arr = seq.map((d, i) => ({ d, i })), edges = [];
   while (true) {
-    arr.sort((a, b) => b.d - a.d);
-    steps.push({ seq: arr.map(x => x.d), note: "" });
-    if (arr[0].d === 0) return { ok: true, steps, edges };
+    arr.sort((a, b) => b.d - a.d || a.i - b.i);
+    steps.push({ seq: arr.map(x => x.d), who: arr.map(x => x.i), note: "" });
+    if (!arr.length || arr[0].d === 0) return { ok: true, steps, edges };
     const top = arr.shift();
-    if (top.d > arr.length) { steps[steps.length - 1].note = `${top.d} ta qo'shni kerak, faqat ${arr.length} ta tugun qoldi`; return { ok: false, steps }; }
+    if (top.d > arr.length) { steps[steps.length - 1].note = `${LET(top.i)} ga ${top.d} ta qo'shni kerak, faqat ${arr.length} ta tugun qoldi`; return { ok: false, steps }; }
     for (let j = 0; j < top.d; j++) { arr[j].d--; edges.push({ u: top.i, v: arr[j].i }); if (arr[j].d < 0) { steps.push({ seq: arr.map(x => x.d), note: "Manfiy daraja hosil bo'ldi" }); return { ok: false, steps }; } }
-    steps[steps.length - 1].note = `${top.d} ni olib, keyingi ${top.d} tadan 1 ayirildi`;
+    steps[steps.length - 1].note = `${LET(top.i)} (${top.d}) ni olib, ${arr.slice(0, top.d).map(x => LET(x.i)).join(", ")} dan 1 ayirildi`;
   }
 }
 $("hhBtn").addEventListener("click", () => {
@@ -160,10 +162,14 @@ function degrees(G) { const d = G.pos.map(() => 0); G.edges.forEach(e => { d[e.u
 function components(G) { const A = adjList(G), comp = G.pos.map(() => -1); let c = 0; G.pos.forEach((_, s) => { if (comp[s] >= 0) return; const st = [s]; comp[s] = c; while (st.length) { const u = st.pop(); A[u].forEach(({ v }) => { if (comp[v] < 0) { comp[v] = c; st.push(v); } }); } c++; }); return { comp, c }; }
 function bipartite(G) { const A = adjList(G), col = G.pos.map(() => -1); for (let s = 0; s < G.pos.length; s++) { if (col[s] >= 0) continue; col[s] = 0; const q = [s]; while (q.length) { const u = q.shift(); for (const { v } of A[u]) { if (col[v] < 0) { col[v] = 1 - col[u]; q.push(v); } else if (col[v] === col[u]) return false; } } } return true; }
 
+let lastD = null;
 function redraw() {
   const G = state.G, d = degrees(G);
-  drawGraph($("graph"), G, { W, H, nodeCls: i => (d[i] % 2 ? "hl" : "soft") + (i === ed.sel ? " sel" : ""), tag: i => d[i], empty: "Bo'sh joyni bosib tugun qo'shing" });
-  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi: endi ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+  // darajasi o'zgargan tugunlarning yorlig'i "sakraydi" (qirra qo'shilganda/o'chirilganda)
+  const changed = lastD && lastD.length === d.length ? d.map((x, i) => x !== lastD[i]) : d.map(() => false);
+  drawGraph($("graph"), G, { W, H, nodeCls: i => (d[i] % 2 ? "hl" : "soft") + (changed[i] ? " bump" : "") + (i === ed.sel ? " sel" : ""), tag: i => d[i], empty: "Bo'sh joyni bosib tugun qo'shing" });
+  lastD = d;
+  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi: endi ikkinchi tugunni bosing (o'zini bosish — sirtmoq; bo'sh joy yoki Esc — bekor qilish)` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
 }
 
 const ct = tipper($("cWrap"), $("tip"));
@@ -174,7 +180,7 @@ $("chart").addEventListener("mouseleave", ct.hide);
 function renderHH() {
   const r = state.hh; if (!r) return;
   $("hh").innerHTML = `<tr><th>#</th><th>Ketma-ketlik (kamayish tartibida)</th><th>Izoh</th></tr>` +
-    r.steps.map((s, i) => `<tr class="${i === r.steps.length - 1 ? "total" : ""}"><td class="mono">${i + 1}</td><td class="mono">(${s.seq.join(", ")})</td><td>${s.note || (i === r.steps.length - 1 && r.ok ? '<span class="ck">hammasi 0 — grafik ✓</span>' : "")}</td></tr>`).join("") +
+    r.steps.map((s, i) => `<tr class="${i === r.steps.length - 1 ? "total" : ""}"><td class="mono">${i + 1}</td><td class="mono">(${s.who ? s.seq.map((d, k) => `${LET(s.who[k])}:${d}`).join(", ") : s.seq.join(", ")})</td><td>${s.note || (i === r.steps.length - 1 && r.ok ? '<span class="ck">hammasi 0 — grafik ✓</span>' : "")}</td></tr>`).join("") +
     (!r.ok ? `<tr><td></td><td colspan="2"><span class="no">Grafik emas ✗</span></td></tr>` : "");
 }
 

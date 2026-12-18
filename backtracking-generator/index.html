@@ -33,7 +33,14 @@
 }
 :root[data-theme="dark"] { color-scheme: dark; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
 :root[data-theme="light"] { color-scheme: light; }
-@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+/* Animatsiya kalit kadrlari */
+@keyframes pop-in { from { transform: scale(.55); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rise-in { from { transform: translateY(5px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ring { from { transform: scale(1); opacity: .75; } to { transform: scale(1.9); opacity: 0; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes draw-rev { from { stroke-dashoffset: -1; } to { stroke-dashoffset: 0; } }
+@keyframes flash { from { background-color: var(--hl-soft); } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; overflow-x: clip; }
 .wrap { max-width: 1180px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -95,12 +102,12 @@ input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
 /* KPI */
 .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .kpi { padding: 16px; }
-.kpi .v { font-family: var(--f-mono); font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.kpi .v { font-family: var(--f-mono); font-size: 26px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: break-word; transition: color .25s; }
 .kpi .l { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .kpi.main { background: var(--hl-soft); border-color: transparent; }
 .kpi.main .v { color: var(--hl); }
 .verify { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-.chip { font: 12px var(--f-mono); padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.chip { font: 12px var(--f-mono); padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); transition: background-color .25s, color .25s; }
 .chip.bad { background: var(--hl-soft); color: var(--hl); }
 .chip.ok { background: var(--ok-soft); color: var(--ok); }
 
@@ -108,7 +115,7 @@ input[type=range] { flex: 1; min-width: 120px; accent-color: var(--accent); }
 .chart-wrap { position: relative; overflow-x: auto; }
 svg.chart { width: 100%; min-width: 480px; height: auto; display: block; }
 svg.chart text { font-family: var(--f-mono); font-size: 11px; fill: var(--muted); }
-svg.chart .bar { fill: var(--bar); cursor: pointer; transition: fill .15s; }
+svg.chart .bar { fill: var(--bar); cursor: pointer; transition: fill .2s, y .35s cubic-bezier(.3,.7,.3,1), height .35s cubic-bezier(.3,.7,.3,1); }
 svg.chart .bar:hover { fill: var(--accent); }
 svg.chart .bar.sel { fill: var(--hl); }
 svg.chart .gl { stroke: var(--grid); }
@@ -141,6 +148,8 @@ svg.chart .emp { fill: var(--ok); }
 .steps td.n { text-align: right; font-family: var(--f-mono); }
 .steps td.nw { white-space: nowrap; }
 .steps tr.total td { border-bottom: 0; font-weight: 700; }
+.steps td { transition: background-color .25s; }
+.steps tr { transition: opacity .3s; }
 .steps tr.cur td { background: var(--hl-soft); }
 .note { font-size: 13px; color: var(--muted); margin: 12px 0 0; max-width: 75ch; }
 .note b { color: var(--ink); }
@@ -166,6 +175,7 @@ table.dist td { font-family: var(--f-mono); }
 table.dist tr[data-i] { cursor: pointer; }
 table.dist tbody tr:hover td { background: var(--accent-soft); }
 table.dist tr.sel td { background: var(--hl-soft); font-weight: 600; }
+table.dist tr.cur td { background: var(--hl-soft); animation: flash .8s ease-out; }
 .mini { display: inline-block; height: 8px; background: var(--bar); border-radius: 2px; vertical-align: middle; }
 tr.sel .mini { background: var(--hl); }
 
@@ -179,62 +189,81 @@ table.mat td, table.mat th { width: 34px; height: 30px; text-align: center; bord
 table.mat th { color: var(--muted); font-weight: 500; background: var(--bg); }
 table.mat td.nz { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 table.mat td.sel { background: var(--hl); color: var(--panel); }
-table.mat td { cursor: pointer; }
+table.mat td { cursor: pointer; transition: background-color .25s, color .25s; }
 
 /* Navbat / stek */
 .tape { display: flex; gap: 6px; flex-wrap: wrap; min-height: 34px; align-items: center; }
-.tape span { font: 600 13px var(--f-mono); padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+.tape span { font: 600 13px var(--f-mono); padding: 4px 10px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); transition: background-color .25s, color .25s; }
+.tape span:not(.empty) { animation: pop-in .3s cubic-bezier(.2,.9,.3,1.25); }
 .tape span.hl { background: var(--hl); color: var(--panel); }
 .tape .empty { background: transparent; color: var(--muted); font-weight: 400; padding: 4px 0; }
 .log { max-height: 260px; overflow: auto; font: 13px/1.6 var(--f-mono); margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; list-style: none; }
 .log li { padding: 1px 0; color: var(--muted); }
 .log li.cur { color: var(--hl); font-weight: 600; }
+.log li { animation: rise-in .25s ease-out; }
 
 /* Graf */
-svg.graph { width: 100%; height: auto; display: block; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+svg.graph { width: 100%; height: auto; display: block; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
 svg.graph .nd { cursor: pointer; }
-svg.graph .nd circle { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6; transition: fill .2s; }
-svg.graph .nd text { font: 600 13px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+svg.graph .nd { animation: pop-in .3s cubic-bezier(.2,.9,.3,1.25); transform-box: fill-box; transform-origin: center; }
+svg.graph .nd circle { fill: var(--panel); stroke: var(--ink); stroke-width: 1.6; transition: fill .3s, stroke .3s, stroke-width .2s; }
+svg.graph g.nd circle.halo { fill: none; stroke: var(--hl); stroke-width: 2.5; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; transition: none; }
+svg.graph g.nd.cur circle.halo { animation: ring 1.3s ease-out infinite; }
+svg.graph g.nd.sel circle.halo { stroke: var(--hl); animation: ring 1.6s ease-out infinite; }
+svg.graph .nd text { font: 600 13px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .3s; }
 svg.graph .nd .tag { font: 600 11px var(--f-mono); fill: var(--hl); }
+svg.graph .nd .tag { transform-box: fill-box; transform-origin: center; }
+svg.graph .nd.bump .tag { animation: pop-in .45s cubic-bezier(.2,.9,.3,1.5); }
+svg.graph .wl { animation: pop-in .3s ease-out; transform-box: fill-box; transform-origin: center; }
 svg.graph .nd.soft circle { fill: var(--accent-soft); stroke: var(--accent); }
 svg.graph .nd.on circle { fill: var(--accent); stroke: var(--accent); }
 svg.graph .nd.on > text:not(.tag) { fill: var(--panel); }
 svg.graph .nd.hl circle { fill: var(--hl); stroke: var(--hl); }
 svg.graph .nd.hl > text:not(.tag) { fill: var(--panel); }
 svg.graph .nd.sel circle { stroke: var(--hl); stroke-width: 3.5; }
-svg.graph .ed { stroke: var(--muted); stroke-width: 2; fill: none; opacity: .75; }
+svg.graph .ed { stroke: var(--muted); stroke-width: 2; fill: none; opacity: .75; transition: stroke .3s, stroke-width .3s, opacity .3s; }
 svg.graph .ed.on { stroke: var(--accent); stroke-width: 4; opacity: 1; }
 svg.graph .ed.hl { stroke: var(--hl); stroke-width: 4.5; opacity: 1; }
 svg.graph .ed.dim { opacity: .2; }
+svg.graph .ed.hl[pathLength] { stroke-dasharray: 1; animation: draw .55s cubic-bezier(.4,0,.2,1); }
+svg.graph .ed.hl.rev[pathLength] { animation-name: draw-rev; }
 svg.graph .ehit { stroke: transparent; stroke-width: 14; fill: none; cursor: pointer; }
-svg.graph .wl rect { fill: var(--panel); stroke: var(--line); }
-svg.graph .wl text { font: 600 11px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+svg.graph .wl rect { fill: var(--panel); stroke: var(--line); transition: stroke .3s; }
+svg.graph .wl.hl rect { stroke: var(--hl); }
+svg.graph .wl text { font: 600 11px var(--f-mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; transition: fill .3s; }
 svg.graph .wl.hl text { fill: var(--hl); }
 svg.graph .bgtxt { font: 12px var(--f-body); fill: var(--muted); }
 .gmodes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .gmodes .seg { flex: none; }
 .gmodes .seg button { padding: 6px 12px; }
+.keys { font-size: 12px; color: var(--muted); margin-top: 8px; }
+.keys kbd { font: 11px var(--f-mono); padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); color: var(--ink); }
 
 footer { margin-top: 36px; color: var(--muted); font-size: 12px; text-align: center; }
 footer a { color: var(--accent); }
 
 :root { --accent: light-dark(#2d6a4f, #74c69d); --accent-soft: light-dark(#dcefe4, #1b3a2b); --bar: light-dark(#a8d5ba, #2f5e45); }
 svg.tree { display: block; height: auto; }
-svg.tree line { stroke: var(--line); stroke-width: 1.5; }
+svg.tree line { stroke: var(--line); stroke-width: 1.5; transition: stroke .3s, stroke-width .3s; }
 svg.tree line.on { stroke: var(--accent); stroke-width: 2.5; }
 svg.tree line.cur { stroke: var(--hl); stroke-width: 3.5; }
-svg.tree circle { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+svg.tree circle { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; transition: fill .3s, stroke .3s; }
+svg.tree .ring { fill: none; stroke: var(--hl); stroke-width: 2; opacity: .55; transition: transform .32s cubic-bezier(.4,0,.2,1); pointer-events: none; }
+svg.tree .ring.dense { stroke-width: 1.5; }
 svg.tree .v circle { stroke: var(--accent); fill: var(--accent-soft); }
 svg.tree .o circle { fill: var(--accent); stroke: var(--accent); }
 svg.tree .cur circle { fill: var(--hl); stroke: var(--hl); }
 svg.tree text { font: 600 11px var(--f-mono); fill: var(--muted); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 svg.tree .v text, svg.tree .o text { fill: var(--ink); }
 svg.tree .o text, svg.tree .cur text { fill: var(--panel); }
-svg.tree .lbl { font: 10px var(--f-mono); fill: var(--muted); }
+svg.tree .lbl { font: 10px var(--f-mono); fill: var(--muted); opacity: 0; transition: opacity .35s; }
+svg.tree .lbl.show { opacity: 1; }
+svg.tree text { transition: fill .3s; }
 .outs { display: flex; flex-wrap: wrap; gap: 5px; max-height: 150px; overflow: auto; }
 .outs span { font: 12px var(--f-mono); padding: 2px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); }
-.outs span.new { background: var(--hl); color: var(--panel); }
-pre.code .ln { display: block; padding: 0 4px; border-radius: 3px; }
+.outs span { transition: background-color .4s, color .4s; }
+.outs span.new { background: var(--hl); color: var(--panel); animation: pop-in .35s cubic-bezier(.2,.9,.3,1.3); }
+pre.code .ln { display: block; padding: 0 4px; border-radius: 3px; transition: background-color .2s, box-shadow .2s; }
 pre.code .ln.on { background: var(--hl-soft); box-shadow: inset 3px 0 0 var(--hl); }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .modes button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 7px 8px; cursor: pointer; text-align: left; font: 13px var(--f-body); min-height: 44px; }
@@ -277,6 +306,7 @@ pre.code .ln.on { background: var(--hl-soft); box-shadow: inset 3px 0 0 var(--hl
     </div>
     <button class="btn acc" id="playBtn" style="margin-top:8px">▶ Ishga tushirish</button>
     <button class="btn ghost" id="endBtn" style="margin-top:8px">Oxirigacha ⇥</button>
+    <div class="keys"><kbd>Probel</kbd> ijro/pauza · <kbd>←</kbd> <kbd>→</kbd> qadam · <kbd>Home</kbd> <kbd>End</kbd></div>
   </div>
 
   <div>
@@ -337,7 +367,7 @@ const fmt = x => (typeof x === "bigint" ? x : Number(x)).toLocaleString("ru-RU")
 const fmtPct = (p, d = 2) => (p * 100).toFixed(d) + "%";
 const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹", SUB = "₀₁₂₃₄₅₆₇₈₉";
 const sup = s => String(s).replace(/[\d-]/g, d => d === "-" ? "⁻" : SUP[d]);
-const sub = s => String(s).replace(/\d/g, d => SUB[d]);
+const sub = s => String(s).replace(/[\d-]/g, d => d === "-" ? "₋" : SUB[d]);
 const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
 const gcdB = (a, b) => { a = a < 0n ? -a : a; while (b) [a, b] = [b, a % b]; return a; };
 function factB(n) { let r = 1n; for (let i = 2n; i <= BigInt(n); i++) r *= i; return r; }
@@ -347,9 +377,12 @@ function binomB(n, k) {
   for (let i = 1; i <= k; i++) r = r * BigInt(n - k + i) / BigInt(i);
   return r;
 }
+/* Fisher–Yates (rnd: 0..1 qaytaruvchi funksiya) — sort(() => Math.random() − .5) teng taqsimlamaydi */
+function shuffle(a, rnd = Math.random) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 /* Katta sonni qisqa ko'rinishda: 12 345 yoki 1,23·10¹⁸ */
 function big(x, lim = 15) {
-  const s = (typeof x === "bigint" ? (x < 0n ? -x : x) : Math.abs(Math.round(x))).toString();
+  if (typeof x !== "bigint" && !Number.isFinite(x)) return x > 0 ? "∞" : x < 0 ? "−∞" : "—";
+  const s = typeof x === "bigint" ? (x < 0n ? -x : x).toString() : BigInt(Math.round(Math.abs(x))).toString();
   if (s.length <= lim) return fmt(x);
   return (x < 0 ? "−" : "") + s[0] + "," + s.slice(1, 3) + "·10" + sup(s.length - 1);
 }
@@ -359,6 +392,39 @@ function niceTicks(max, n = 5) {
   const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
   return { top: Math.ceil(max / step - 1e-9) * step, step };
 }
+
+/* ===== DOM yamash: innerHTML o'rniga mavjud elementlarni yangilash =====
+   Elementlar saqlanib qolgani uchun CSS o'tishlari (rang, shaffoflik) silliq ishlaydi.
+   data-pk atributli bolalar kalit bo'yicha, qolganlari tartib bo'yicha moslashtiriladi. */
+const sameKind = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+const keyOf = n => n.nodeType === 1 ? n.getAttribute("data-pk") : null;
+function morphNode(a, b) {
+  if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  morphChildren(a, b);
+}
+function morphChildren(a, b) {
+  const old = [...a.childNodes], keyed = new Map(), plain = [];
+  old.forEach(n => { const k = keyOf(n); if (k) keyed.set(k, n); else plain.push(n); });
+  let pi = 0;
+  const res = [...b.childNodes].map(nb => {
+    const k = keyOf(nb); let on = null;
+    if (k) { on = keyed.get(k) || null; keyed.delete(k); }
+    else { while (pi < plain.length && !sameKind(plain[pi], nb)) pi++; on = pi < plain.length ? plain[pi++] : null; }
+    if (on && sameKind(on, nb)) { morphNode(on, nb); return on; }
+    return nb;
+  });
+  const keep = new Set(res);
+  old.forEach(n => { if (!keep.has(n)) n.remove(); });
+  res.forEach((n, i) => { const cur = a.childNodes[i]; if (cur !== n) a.insertBefore(n, cur || null); });
+}
+function patch(el, html) {
+  if (!el.firstChild) { el.innerHTML = html; return; }
+  const tmp = el.cloneNode(false); tmp.removeAttribute("id"); tmp.innerHTML = html;
+  morphChildren(el, tmp);
+}
+
 /* Tooltip: wrap — position:relative konteyner */
 function tipper(wrap, tip) {
   return {
@@ -375,7 +441,7 @@ function tipper(wrap, tip) {
 function barChart(svg, o) {
   const W = o.W || 760, H = o.H || 280, L = o.L || 54, R = 12, T = 14, B = o.xlabel ? 38 : 26;
   const cw = W - L - R, ch = H - T - B, k = o.values.length, bw = cw / Math.max(1, k);
-  const vmax = Math.max(o.ymin || 0, ...o.values.map(Number).filter(isFinite));
+  const vmax = o.values.map(Number).filter(isFinite).reduce((m, v) => v > m ? v : m, o.ymin || 0);
   const { top, step } = niceTicks(vmax || 1);
   const y = v => T + ch - v / top * ch, yfmt = o.yfmt || (v => fmt(+v.toPrecision(6)));
   let g = "";
@@ -383,26 +449,28 @@ function barChart(svg, o) {
     g += `<line class="gl" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${yfmt(v)}</text>`;
   const every = Math.ceil(k / (o.maxLabels || 24));
   o.values.forEach((v, i) => {
-    const pad = Math.min(4, bw * .15), h = Math.max(0, y(0) - y(v));
-    g += `<rect class="bar ${i === o.sel ? "sel" : ""} ${o.cls ? o.cls(i) : ""}" data-i="${i}" x="${L + i * bw + pad}" y="${y(0) - h}" width="${Math.max(1, bw - 2 * pad)}" height="${h}" rx="2"/>`;
+    const pad = Math.min(4, bw * .15), h = Math.max(0, y(0) - y(Number(v) || 0));
+    g += `<rect data-pk="b${i}" class="bar ${i === o.sel ? "sel" : ""} ${o.cls ? o.cls(i) : ""}" data-i="${i}" x="${L + i * bw + pad}" y="${y(0) - h}" width="${Math.max(1, bw - 2 * pad)}" height="${h}" rx="2"/>`;
     if (i % every === 0 || i === o.sel)
-      g += `<text x="${L + (i + .5) * bw}" y="${H - B + 15}" text-anchor="middle" ${i === o.sel ? 'style="fill:var(--hl);font-weight:600"' : ""}>${esc(o.labels[i])}</text>`;
+      g += `<text data-pk="x${i}" x="${L + (i + .5) * bw}" y="${H - B + 15}" text-anchor="middle" ${i === o.sel ? 'style="fill:var(--hl);font-weight:600"' : ""}>${esc(o.labels[i])}</text>`;
   });
   g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}"/>`;
   if (o.xlabel) g += `<text x="${L + cw / 2}" y="${H - 3}" text-anchor="middle">${esc(o.xlabel)}</text>`;
   if (o.extra) g += o.extra({ L, T, cw, ch, bw, y, x: i => L + (i + .5) * bw, top });
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.innerHTML = g;
+  patch(svg, g);
 }
 
 /* ===== Graf chizish va muharrir =====
    G = { pos: [[x,y],...], labels: [...], edges: [{u,v,w}], directed: bool }
-   o = { nodeCls(i), edgeCls(j), tag(i), weights: bool, W, H } */
+   o = { nodeCls(i), edgeCls(j), edgeStyle(j), tag(i), weights: bool, W, H }
+   Tugun sinflari: on, soft, hl, sel; "cur" — joriy tugun atrofida pulsatsiya.
+   Qirra sinflari: on, hl, dim; "hl" qirra uchidan-uchiga "chiziladi", "rev" — teskari yo'nalishda. */
 const NR = 17;
 function drawGraph(svg, G, o = {}) {
-  const W = o.W || 760, H = o.H || 400;
+  const W = o.W || 760, H = o.H || 400, mid = "ar-" + (svg.id || "g") + "-";
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  let g = `<defs>${["muted", "accent", "hl"].map(c => `<marker id="ar-${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--${c})"/></marker>`).join("")}</defs>`;
+  let g = `<defs>${["muted", "accent", "hl"].map(c => `<marker id="${mid}${c}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--${c})"/></marker>`).join("")}</defs>`;
   if (!G.pos.length && o.empty) g += `<text class="bgtxt" x="${W / 2}" y="${H / 2}" text-anchor="middle">${esc(o.empty)}</text>`;
   const groups = {};
   G.edges.forEach((e, j) => { const key = Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v); (groups[key] = groups[key] || []).push(j); });
@@ -413,8 +481,9 @@ function drawGraph(svg, G, o = {}) {
     const [x1, y1] = G.pos[e.u], [x2, y2] = G.pos[e.v];
     let d, lx, ly;
     if (e.u === e.v) {
-      d = `M${x1 - 8},${y1 - NR + 3} C${x1 - 30},${y1 - 62} ${x1 + 30},${y1 - 62} ${x1 + 8},${y1 - NR + 3}`;
-      lx = x1; ly = y1 - 52;
+      const grp = groups[e.u + "-" + e.u], idx = grp.indexOf(j), s = 1 + idx * .45;
+      d = `M${x1 - 8},${y1 - NR + 3} C${x1 - 30 * s},${y1 - 62 * s} ${x1 + 30 * s},${y1 - 62 * s} ${x1 + 8},${y1 - NR + 3}`;
+      lx = x1; ly = y1 - 52 * s;
     } else {
       const grp = groups[Math.min(e.u, e.v) + "-" + Math.max(e.u, e.v)], m = grp.length, idx = grp.indexOf(j);
       let off = m > 1 ? (idx - (m - 1) / 2) * 30 : 0;
@@ -428,10 +497,11 @@ function drawGraph(svg, G, o = {}) {
       d = `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
       lx = (x1 + x2) / 2 + nx * off; ly = (y1 + y2) / 2 + ny * off;
     }
-    g += `<path class="ed ${cls}" d="${d}" ${G.directed ? `marker-end="url(#ar-${col})"` : ""}/><path class="ehit" data-e="${j}" d="${d}"/>`;
+    const st = o.edgeStyle ? o.edgeStyle(j) : "";
+    g += `<path data-pk="e${j}" class="ed ${cls}" d="${d}" ${st ? `style="${st}"` : ""} ${col === "hl" ? 'pathLength="1"' : ""} ${G.directed ? `marker-end="url(#${mid}${col})"` : ""}/><path data-pk="h${j}" class="ehit" data-e="${j}" d="${d}"/>`;
     if (o.weights && e.w !== undefined) {
       const t = String(e.w), wdt = 8 + t.length * 7;
-      labels += `<g class="wl ${col === "hl" ? "hl" : ""}" data-e="${j}"><rect x="${lx - wdt / 2}" y="${ly - 9}" width="${wdt}" height="18" rx="4"/><text x="${lx}" y="${ly}">${esc(t)}</text></g>`;
+      labels += `<g data-pk="l${j}" class="wl ${col === "hl" ? "hl" : ""}" data-e="${j}"><rect x="${lx - wdt / 2}" y="${ly - 9}" width="${wdt}" height="18" rx="4"/><text x="${lx}" y="${ly}">${esc(t)}</text></g>`;
     }
   });
   g += labels;
@@ -455,45 +525,57 @@ function drawGraph(svg, G, o = {}) {
       tx = x + Math.cos(best) * (r + (Math.abs(Math.cos(best)) > 0.3 ? 4 : 0));
       ty = y + Math.sin(best) * r + (Math.sin(best) > 0.3 ? 2 : 0);
     }
-    g += `<g class="nd ${o.nodeCls ? o.nodeCls(i) : ""}" data-n="${i}"><circle cx="${x}" cy="${y}" r="${NR}"/><text x="${x}" y="${y}">${esc(G.labels[i])}</text>${tag !== "" && tag !== undefined ? `<text class="tag" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${esc(tag)}</text>` : ""}</g>`;
+    g += `<g data-pk="n${i}" class="nd ${o.nodeCls ? o.nodeCls(i) : ""}" data-n="${i}"><circle class="halo" cx="${x}" cy="${y}" r="${NR}"/><circle cx="${x}" cy="${y}" r="${NR}"/><text x="${x}" y="${y}">${esc(G.labels[i])}</text>${tag !== "" && tag !== undefined ? `<text class="tag" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${esc(tag)}</text>` : ""}</g>`;
   });
-  svg.innerHTML = g;
+  patch(svg, g);
 }
 /* Muharrir: bo'sh joyni bosish — tugun qo'shish, ikki tugunni ketma-ket bosish — qirra,
    tugunni sudrash — joyini o'zgartirish, "O'chirish" rejimida bosish — o'chirish.
+   Tugun tanlangan bo'lsa, bo'sh joyni bosish yoki Esc tanlovni bekor qiladi.
    opts: { G, redraw(), changed(), mode(): "edit"|"del", weight(): number|undefined, maxN, allowLoops, multi } */
 function graphEditor(svg, opts) {
-  let drag = null, sel = -1, moved = false;
+  let drag = null, sel = -1, moved = false, down = null, off = [0, 0];
   const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; const q = p.matrixTransform(svg.getScreenCTM().inverse()); return [q.x, q.y]; };
   const vb = () => svg.viewBox.baseVal;
-  const clamp = ([x, y]) => [Math.max(NR + 2, Math.min(vb().width - NR - 2, x)), Math.max(NR + 2, Math.min(vb().height - NR - 2, y))];
+  const clamp = ([x, y]) => [Math.round(Math.max(NR + 2, Math.min(vb().width - NR - 2, x))), Math.round(Math.max(NR + 2, Math.min(vb().height - NR - 2, y)))];
   const api = { get sel() { return sel; }, clear() { sel = -1; } };
   svg.addEventListener("pointerdown", e => {
+    if (e.button > 0) return;
     const G = opts.G();
     const nEl = e.target.closest("[data-n]"), eEl = e.target.closest("[data-e]");
     moved = false;
-    if (nEl) { drag = +nEl.dataset.n; svg.setPointerCapture(e.pointerId); return; }
+    if (nEl) {
+      drag = +nEl.dataset.n; down = [e.clientX, e.clientY];
+      const p = pt(e), c = G.pos[drag]; off = [c[0] - p[0], c[1] - p[1]]; // tugun barmoq ostida "sakramasligi" uchun
+      try { svg.setPointerCapture(e.pointerId); } catch (_) { }
+      return;
+    }
     drag = null;
     if (opts.mode() === "del") {
       if (eEl) { G.edges.splice(+eEl.dataset.e, 1); sel = -1; opts.changed(); }
       return;
     }
     if (eEl) { if (opts.edgeClick) opts.edgeClick(+eEl.dataset.e); return; }
-    if (opts.noAdd) { sel = -1; opts.redraw(); return; }
-    if (G.pos.length >= (opts.maxN || 26)) return;
+    if (sel !== -1) { sel = -1; opts.redraw(); return; } // tanlovni bekor qilish
+    if (opts.noAdd) return;
+    if (G.pos.length >= (opts.maxN || 26)) { if (opts.onLimit) opts.onLimit(); return; }
     G.pos.push(clamp(pt(e)));
     G.labels.push(opts.label ? opts.label(G.pos.length - 1) : String(G.pos.length));
     sel = -1; opts.changed();
   });
   svg.addEventListener("pointermove", e => {
     if (drag === null) return;
-    const G = opts.G(), p = clamp(pt(e)), o = G.pos[drag];
-    if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 3 || moved) { moved = true; G.pos[drag] = p; opts.redraw(); }
+    // sudrash faqat ekranda 5 px dan ko'p siljiganda boshlanadi (bosilgan nuqtaga nisbatan)
+    if (!moved && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) return;
+    moved = true;
+    const G = opts.G(), p = pt(e);
+    G.pos[drag] = clamp([p[0] + off[0], p[1] + off[1]]); opts.redraw();
   });
+  svg.addEventListener("pointercancel", () => { drag = null; moved = false; });
   svg.addEventListener("pointerup", () => {
     if (drag === null) return;
     const G = opts.G(), i = drag; drag = null;
-    if (moved) return;
+    if (moved) { moved = false; if (opts.moved) opts.moved(); return; }
     if (opts.mode() === "del") {
       G.edges = G.edges.filter(e => e.u !== i && e.v !== i).map(e => ({ ...e, u: e.u > i ? e.u - 1 : e.u, v: e.v > i ? e.v - 1 : e.v }));
       G.pos.splice(i, 1); G.labels.splice(i, 1);
@@ -509,8 +591,11 @@ function graphEditor(svg, opts) {
     else G.edges.push({ u, v, w: opts.weight ? opts.weight() : undefined });
     sel = -1; opts.changed();
   });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && sel !== -1) { sel = -1; opts.redraw(); } });
   return api;
 }
+/* Takrorlanmaydigan yorliq: LET(0), LET(1), … dan birinchi bo'shi */
+const freeLet = labels => { const used = new Set(labels); for (let k = 0; ; k++) if (!used.has(LET(k))) return LET(k); };
 /* Doira bo'ylab joylashtirish */
 function circlePos(n, W = 760, H = 400, r) {
   r = r || Math.min(W, H) / 2 - 40;
@@ -522,21 +607,46 @@ function adjList(G) {
   G.edges.forEach((e, j) => { A[e.u].push({ v: e.v, w: e.w, j }); if (!G.directed && e.u !== e.v) A[e.v].push({ v: e.u, w: e.w, j }); });
   return A;
 }
-/* Qadamli animatsiya boshqaruvchisi */
+/* Qadamli animatsiya boshqaruvchisi.
+   o: {count(), step(i), speed(): ms, onState(playing), scrub: <input type=range>}
+   Tezlik har qadamda qayta o'qiladi — slayder darhol ta'sir qiladi. */
 function player(o) {
-  // o: {count(), step(i), speed(): ms, onState(playing)}
   let i = 0, t = null;
+  const sync = () => { if (o.scrub) { o.scrub.max = Math.max(1, o.count()); o.scrub.value = i; o.scrub.style.setProperty("--p", (o.count() ? i / o.count() * 100 : 0) + "%"); } };
+  const tick = () => {
+    api.set(i + 1);
+    if (i >= o.count()) { api.stop(); return; }
+    t = setTimeout(tick, Math.max(16, o.speed()));
+  };
   const api = {
     get i() { return i; },
-    set(k) { i = Math.max(0, Math.min(o.count(), k)); o.step(i); },
+    set(k) { i = Math.max(0, Math.min(o.count(), k)); o.step(i); sync(); },
     next() { if (i < o.count()) api.set(i + 1); else api.stop(); },
     prev() { api.stop(); api.set(i - 1); },
-    play() { if (t) return api.stop(); if (i >= o.count()) api.set(0); t = setInterval(api.next, o.speed()); o.onState && o.onState(true); },
-    stop() { clearInterval(t); t = null; o.onState && o.onState(false); },
+    play() {
+      if (t) return api.stop();
+      if (i >= o.count()) api.set(0);
+      t = setTimeout(tick, Math.min(120, o.speed())); o.onState && o.onState(true);
+    },
+    stop() { clearTimeout(t); t = null; o.onState && o.onState(false); },
     reset() { api.stop(); api.set(0); },
     get playing() { return !!t; }
   };
+  if (o.scrub) o.scrub.addEventListener("input", () => { api.stop(); api.set(+o.scrub.value); });
   return api;
+}
+/* Klaviatura: Probel — ijro/pauza, ← → — qadam, Home — boshiga, End — oxiriga.
+   b: { play, next, prev, reset, end } — tugma elementlari (ularning click hodisasi chaqiriladi) */
+function playerKeys(b) {
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    const t = e.target;
+    if (t.closest && t.closest("input, textarea, select, [contenteditable]")) return;
+    const act = { " ": "play", ArrowRight: "next", ArrowLeft: "prev", Home: "reset", End: "end" }[e.key];
+    if (!act || !b[act]) return;
+    if (act === "play" && t.closest && t.closest("button")) return; // fokusdagi tugmani brauzer o'zi bosadi
+    e.preventDefault(); b[act].click();
+  });
 }
 
 {
@@ -558,7 +668,9 @@ $("modes").addEventListener("click", e => {
   if (state.mode === "Pb" && new Set(parseEls()).size === parseEls().length) $("elems").value = "A, A, B, C";
   build();
 });
-const parseEls = () => $("elems").value.split(/[,\s]+/).filter(Boolean).slice(0, 8);
+const MAXE = 8;
+const rawEls = () => $("elems").value.split(/[,\s]+/).filter(Boolean);
+const parseEls = () => rawEls().slice(0, MAXE);
 $("elems").addEventListener("input", build);
 $("kNum").addEventListener("input", e => { const v = +e.target.value; if (v >= 1 && v <= 6) { state.k = v; build(); } });
 $("kRange").addEventListener("input", e => { state.k = +e.target.value; build(); });
@@ -618,8 +730,10 @@ const CODE = {
 };
 const codeKey = () => mode().rep === "multi" ? "multi" : mode().ord ? "ord" : "comb";
 
-/* ---------- Chizish ---------- */
-let layout = null;
+/* ---------- Chizish ----------
+   Daraxt build() da bir marta chiziladi; har bir kadrda faqat sinflar almashtiriladi —
+   shu sababli ranglar CSS o'tishi bilan silliq o'zgaradi va katta daraxtda ham tez ishlaydi. */
+let layout = null, T = null;
 function doLayout() {
   const { nodes, k } = state.tree;
   let leaf = 0; const X = new Array(nodes.length);
@@ -627,27 +741,47 @@ function doLayout() {
   const sp = Math.max(22, Math.min(60, 740 / Math.max(1, leaf))), W = Math.max(760, leaf * sp + 40), lh = 64, H = (k + 1) * lh + 10;
   layout = { X: X.map(x => 20 + sp / 2 + x * sp + (W - 40 - leaf * sp) / 2), Y: nodes.map(n => 24 + n.depth * lh), W, H, leaf };
 }
-function draw(i) {
-  const { nodes, ev } = state.tree, { X, Y, W, H } = layout;
-  const seen = new Set([0]), outSet = new Set(); let cur = 0;
-  for (let j = 0; j < i; j++) { const e = ev[j]; if (e.t === "push" || e.t === "enter") { seen.add(e.id); cur = e.id; } if (e.t === "out") outSet.add(e.id); if (e.t === "pop") cur = e.back; if (e.t === "skip") cur = e.id; }
-  const onPath = new Set(); for (let c = cur; c >= 0; c = nodes[c].p) onPath.add(c);
-  const dense = nodes.length > 400;
-  let g = "";
-  nodes.forEach(nd => { if (nd.p >= 0) g += `<line class="${onPath.has(nd.id) ? "cur" : seen.has(nd.id) ? "on" : ""}" x1="${X[nd.p]}" y1="${Y[nd.p]}" x2="${X[nd.id]}" y2="${Y[nd.id]}"/>`; });
+function renderTree() {
+  const { nodes } = state.tree, { X, Y, W, H, leaf } = layout;
+  const dense = nodes.length > 400, r = dense ? 6 : 11, lbl = !dense && leaf <= 40;
+  let ls = "", ns = "";
+  nodes.forEach(nd => { if (nd.p >= 0) ls += `<line x1="${X[nd.p]}" y1="${Y[nd.p]}" x2="${X[nd.id]}" y2="${Y[nd.id]}"/>`; });
   nodes.forEach(nd => {
-    const cls = nd.id === cur ? "cur" : outSet.has(nd.id) ? "o" : seen.has(nd.id) ? "v" : "";
-    const r = dense ? 6 : 11;
-    g += `<g class="${cls}"><circle cx="${X[nd.id]}" cy="${Y[nd.id]}" r="${r}"/>${dense ? "" : `<text x="${X[nd.id]}" y="${Y[nd.id]}">${esc(nd.label)}</text>`}</g>`;
-    if (nd.out && outSet.has(nd.id) && !dense && layout.leaf <= 40) g += `<text class="lbl" x="${X[nd.id]}" y="${Y[nd.id] + 22}">${esc(nd.path.join(""))}</text>`;
+    ns += `<g><circle cx="${X[nd.id]}" cy="${Y[nd.id]}" r="${r}"/>${dense ? "" : `<text x="${X[nd.id]}" y="${Y[nd.id]}">${esc(nd.label)}</text>`}</g>`;
+    if (nd.out && lbl) ns += `<text class="lbl" data-o="${nd.id}" x="${X[nd.id]}" y="${Y[nd.id] + 22}">${esc(nd.path.join(""))}</text>`;
   });
   const svg = $("tree");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = W > 760 ? W + "px" : "100%";
-  svg.innerHTML = g;
+  svg.innerHTML = `<g>${ls}</g><circle class="ring${dense ? " dense" : ""}" cx="0" cy="0" r="${r + 5}"/><g>${ns}</g>`;
+  const lines = svg.firstChild.children, gs = svg.lastChild.querySelectorAll(":scope > g"), lb = {};
+  svg.lastChild.querySelectorAll(".lbl").forEach(t => lb[t.dataset.o] = t);
+  const line = []; let li = 0; nodes.forEach(nd => { if (nd.p >= 0) line[nd.id] = lines[li++]; });
+  T = { line, node: [...gs], lbl: lb, ring: svg.querySelector(".ring"), cls: new Map(), lastCur: -1 };
+}
+const setCls = (el, c) => { if (el && T.cls.get(el) !== c) { T.cls.set(el, c); el.setAttribute("class", c); } };
+function draw(i) {
+  const { nodes, ev } = state.tree, { X, Y } = layout;
+  const seen = new Set([0]), outSet = new Set(); let cur = 0;
+  for (let j = 0; j < i; j++) { const e = ev[j]; if (e.t === "push" || e.t === "enter") { seen.add(e.id); cur = e.id; } if (e.t === "out") outSet.add(e.id); if (e.t === "pop") cur = e.back; if (e.t === "skip") cur = e.id; }
+  const onPath = new Set(); for (let c = cur; c >= 0; c = nodes[c].p) onPath.add(c);
+  nodes.forEach(nd => {
+    if (nd.p >= 0) setCls(T.line[nd.id], onPath.has(nd.id) ? "cur" : seen.has(nd.id) ? "on" : "");
+    setCls(T.node[nd.id], nd.id === cur ? "cur" : outSet.has(nd.id) ? "o" : seen.has(nd.id) ? "v" : "");
+    if (T.lbl[nd.id]) setCls(T.lbl[nd.id], outSet.has(nd.id) ? "lbl show" : "lbl");
+  });
+  T.ring.style.transform = `translate(${X[cur]}px, ${Y[cur]}px)`;
+  if (T.lastCur === -1) { T.ring.style.transition = "none"; T.ring.getBoundingClientRect(); T.ring.style.transition = ""; }
+  // keng daraxtda joriy tugunni ko'rinish maydonida ushlab turish
+  const wrap = $("tree").parentElement;
+  if (wrap.scrollWidth > wrap.clientWidth + 4 && cur !== T.lastCur) {
+    const x = X[cur] * $("tree").getBoundingClientRect().width / layout.W;
+    if (x < wrap.scrollLeft + 60 || x > wrap.scrollLeft + wrap.clientWidth - 60) wrap.scrollTo({ left: x - wrap.clientWidth / 2, behavior: pl && pl.playing ? "smooth" : "auto" });
+  }
+  T.lastCur = cur;
 
-  // Savat, log, natijalar
+  // Savat, log, natijalar (patch: mavjud elementlar saqlanadi, yangisi "kirib keladi")
   const path = nodes[cur].path;
-  $("path").innerHTML = path.length ? path.map((x, j) => `<span class="${j === path.length - 1 ? "hl" : ""}">${esc(x)}</span>`).join("") : `<span class="empty">savat bo'sh</span>`;
+  patch($("path"), path.length ? path.map((x, j) => `<span data-pk="p${j}-${esc(x)}" class="${j === path.length - 1 ? "hl" : ""}">${esc(x)}</span>`).join("") : `<span class="empty">savat bo'sh</span>`);
   const e = ev[i - 1];
   const desc = !e ? "Boshlang'ich holat: savat bo'sh, gen([]) chaqiriladi." :
     e.t === "enter" ? `gen([${nodes[e.id].path.join(", ")}]) chaqirildi — chuqurlik ${nodes[e.id].depth}.` :
@@ -657,19 +791,20 @@ function draw(i) {
     `«${e.x}» o'tkazib yuborildi (allaqachon ishlatilgan yoki qolmagan).`;
   $("evNote").textContent = desc;
   const from = Math.max(0, i - 14);
-  $("log").innerHTML = ev.slice(from, i).map((x, j) => {
+  patch($("log"), ev.slice(from, i).map((x, j) => {
     const nd = nodes[x.id], s = x.t === "enter" ? `→ gen(${nd.path.join("") || "∅"})` : x.t === "out" ? `★ natija ${nd.path.join("")}` : x.t === "push" ? `+ ${nd.label}` : x.t === "pop" ? `− ${nd.label}` : `× ${x.x} o'tkazildi`;
-    return `<li class="${from + j === i - 1 ? "cur" : ""}">${from + j + 1}. ${esc(s)}</li>`;
-  }).join("") || "<li>—</li>";
+    return `<li data-pk="v${from + j}" class="${from + j === i - 1 ? "cur" : ""}">${from + j + 1}. ${esc(s)}</li>`;
+  }).join("") || "<li>—</li>");
   $("log").scrollTop = 1e6;
   const outsNow = nodes.filter(nd => outSet.has(nd.id)).sort((a, b) => a.out - b.out);
-  $("outs").innerHTML = outsNow.map((nd, j) => `<span class="${e && e.t === "out" && e.id === nd.id ? "new" : ""}">${esc(nd.path.join(""))}</span>`).join("") || `<span style="background:transparent;color:var(--muted)">hali yo'q</span>`;
+  patch($("outs"), outsNow.map(nd => `<span data-pk="o${nd.id}" class="${e && e.t === "out" && e.id === nd.id ? "new" : ""}">${esc(nd.path.join(""))}</span>`).join("") || `<span style="background:transparent;color:var(--muted)">hali yo'q</span>`);
   $("outTitle").textContent = `Natijalar · ${outsNow.length} / ${state.tree.outs}`;
   $("kOut").textContent = fmt(outsNow.length);
   const callsNow = ev.slice(0, i).filter(x => x.t === "enter").length, skNow = ev.slice(0, i).filter(x => x.t === "skip").length;
   $("kCalls").textContent = `${fmt(callsNow)} / ${fmt(state.tree.nodes.length)}`;
   $("kSkip").textContent = fmt(skNow);
-  $("code").innerHTML = CODE[codeKey()].map((l, j) => `<span class="ln ${e && e.line === j + 1 ? "on" : ""}">${l}</span>`).join("");
+  // e.line — CODE massividagi 0 dan boshlanuvchi qator indeksi
+  patch($("code"), CODE[codeKey()].map((l, j) => `<span class="ln ${e && e.line === j ? "on" : ""}">${l}</span>`).join(""));
   $("treeTitle").textContent = `Rekursiya daraxti · qadam ${i} / ${ev.length}${state.tree.truncated ? " · daraxt qisqartirildi" : ""}`;
 }
 
@@ -679,7 +814,7 @@ $("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
 $("prevBtn").addEventListener("click", () => pl.prev());
 $("resetBtn").addEventListener("click", () => pl.reset());
 $("endBtn").addEventListener("click", () => { pl.stop(); pl.set(state.tree.ev.length); });
-$("speed").addEventListener("input", () => { if (pl.playing) { pl.stop(); pl.play(); } });
+playerKeys({ play: $("playBtn"), next: $("nextBtn"), prev: $("prevBtn"), reset: $("resetBtn"), end: $("endBtn") });
 
 function build() {
   pl.stop();
@@ -687,7 +822,8 @@ function build() {
   let els = parseEls();
   if (m.rep !== "multi") els = [...new Set(els)];
   if (!els.length) { $("err").textContent = "Kamida bitta element kiriting"; return; }
-  $("err").textContent = m.rep !== "multi" && els.length < parseEls().length ? "Takrorlangan elementlar olib tashlandi (bu masalada elementlar har xil)" : "";
+  $("err").textContent = [rawEls().length > MAXE ? `Faqat dastlabki ${MAXE} ta element olindi` : "",
+    m.rep !== "multi" && els.length < parseEls().length ? "Takrorlangan elementlar olib tashlandi (bu masalada elementlar har xil)" : ""].filter(Boolean).join(". ");
   state.els = els;
   const maxK = m.rep ? 6 : els.length;
   state.k = Math.max(1, Math.min(state.k, maxK, 6));
@@ -695,7 +831,7 @@ function build() {
   $("kField").style.display = m.k ? "" : "none";
   document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === state.mode));
 
-  state.tree = makeTree(); doLayout();
+  state.tree = makeTree(); doLayout(); renderTree();
   const [F, ftxt] = formula();
   $("kFor").textContent = big(F); $("kForL").textContent = `Formula: ${ftxt}`;
   const k = m.k ? state.k : els.length;

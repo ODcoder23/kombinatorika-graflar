@@ -8,14 +8,14 @@
 /*BASE*/
 :root { --accent: light-dark(#4b3fa8, #a99cf0); --accent-soft: light-dark(#e6e3f7, #2a2650); --bar: light-dark(#b4acdf, #4a4280); }
 svg.venn { width: 100%; height: auto; display: block; }
-svg.venn .reg { fill: var(--hl); opacity: 0; transition: opacity .2s; cursor: pointer; }
+svg.venn .reg { fill: var(--hl); opacity: 0; transition: opacity .4s ease; cursor: pointer; }
 svg.venn .reg.on { opacity: .32; }
 svg.venn .reg:hover { opacity: .18; }
 svg.venn .reg.on:hover { opacity: .45; }
 svg.venn .ring { fill: none; stroke: var(--ink); stroke-width: 1.6; pointer-events: none; }
 svg.venn .uni { fill: none; stroke: var(--line); stroke-width: 1.5; }
 svg.venn .sl { font: 600 22px var(--f-display); font-style: italic; fill: var(--ink); pointer-events: none; }
-svg.venn .el { font: 12px var(--f-mono); fill: var(--ink); pointer-events: none; text-anchor: middle; }
+svg.venn .el { font: 12px var(--f-mono); fill: var(--ink); pointer-events: none; text-anchor: middle; transition: fill .35s; }
 svg.venn .el.in { font-weight: 600; fill: var(--hl); }
 .ops { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .ops button { min-width: 38px; min-height: 36px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; font: 600 16px var(--f-display); cursor: pointer; }
@@ -23,6 +23,7 @@ svg.venn .el.in { font-weight: 600; fill: var(--hl); }
 .bits { font: 13px/1.9 var(--f-mono); overflow-x: auto; white-space: nowrap; }
 .bits b { display: inline-block; width: 70px; font-weight: 600; color: var(--muted); }
 .bits i { font-style: normal; display: inline-block; width: 13px; text-align: center; }
+.bits i { transition: color .3s; }
 .bits i.one { color: var(--accent); font-weight: 600; }
 .bits .res i.one { color: var(--hl); }
 .ck { color: var(--ok); font-weight: 600; }
@@ -69,6 +70,8 @@ svg.venn .el.in { font-weight: 600; fill: var(--hl); }
       </div>
       <div class="presets" id="exprPresets" style="margin-top:10px"></div>
       <div class="err" id="exprErr"></div>
+      <div class="hint">Klaviaturadan: <span class="mono">u + |</span> — ∪, <span class="mono">n * &amp;</span> — ∩, <span class="mono">-</span> — ayirma, <span class="mono">^</span> — Δ, <span class="mono">'</span> — to'ldiruvchi,
+      <span class="mono">U</span> yoki Ω — universal to'plam, <span class="mono">0</span> yoki ∅ — bo'sh to'plam.</div>
     </div>
     <div class="grid kpis" style="margin-top:18px">
       <div class="card kpi main"><div class="v" id="kRes">—</div><div class="l">Natija quvvati |X|</div></div>
@@ -145,31 +148,38 @@ const PRESETS = [
   { U: "a..z", A: "a, e, i, o, u", B: [...new Set("kombinatorika")].join(", "), C: [...new Set("grafnazariyasi")].join(", "), names: ["unlilar", "«kombinatorika»", "«graf nazariyasi»"] }
 ];
 const EXPRS = ["A ∪ B", "A ∩ B", "A \\ B", "A Δ B", "Aᶜ", "(A ∪ B)ᶜ", "Aᶜ ∩ Bᶜ", "A ∩ B ∩ C", "(A ∩ B) ∪ C", "A Δ B Δ C", "(A ∪ B) \\ C"];
-const state = { preset: 0, U: [], S: [[], [], []], R: new Set(), filter: null, names: PRESETS[0].names };
+const state = { preset: 0, U: [], S: [[], [], []], R: new Set(), filter: null, names: PRESETS[0].names, okExpr: "" };
 const NAMES = ["A", "B", "C"];
 
 /* ---------- To'plamlarni o'qish ---------- */
+const RANGE_MAX = 200, U_MAX = 120;
 function parseList(txt) {
   const out = [];
   txt.split(/[,;]+/).map(s => s.trim()).filter(Boolean).forEach(tok => {
     const m = tok.match(/^(-?\d+)\s*\.\.\s*(-?\d+)$/), ml = tok.match(/^([a-z])\s*\.\.\s*([a-z])$/i);
-    if (m) { const a = +m[1], b = +m[2]; for (let i = a; i <= b && out.length < 200; i++) out.push(String(i)); }
+    if (m) { const a = +m[1], b = +m[2]; for (let i = a; i <= b; i++) { if (out.length >= RANGE_MAX) { parseList.cut = true; break; } out.push(String(i)); } }
     else if (ml) { for (let c = ml[1].charCodeAt(0); c <= ml[2].charCodeAt(0); c++) out.push(String.fromCharCode(c)); }
     else out.push(tok);
   });
   return [...new Set(out)];
 }
 function readSets() {
-  const U = parseList($("inU").value).slice(0, 120);
+  parseList.cut = false;
+  const U0 = parseList($("inU").value), U = U0.slice(0, U_MAX), cutR = parseList.cut;
   const S = ["inA", "inB", "inC"].map(id => parseList($(id).value));
   const outside = S.flatMap((s, i) => s.filter(x => !U.includes(x)).map(x => `${x} (${NAMES[i]})`));
-  $("setErr").textContent = outside.length ? `U ga tegishli emas, hisobga olinmadi: ${outside.slice(0, 6).join(", ")}${outside.length > 6 ? " …" : ""}` : "";
+  // jim kesib tashlash o'rniga ogohlantiramiz
+  const warn = [];
+  if (U0.length > U_MAX) warn.push(`U ${U0.length} ta elementdan birinchi ${U_MAX} tasi bilan cheklandi`);
+  else if (cutR) warn.push(`son oralig'i ${RANGE_MAX} ta qiymat bilan cheklandi`);
+  if (outside.length) warn.push(`U ga tegishli emas, hisobga olinmadi: ${outside.slice(0, 6).join(", ")}${outside.length > 6 ? " …" : ""}`);
+  $("setErr").textContent = warn.join(". ");
   state.U = U; state.S = S.map(s => s.filter(x => U.includes(x)));
 }
 
 /* ---------- Ifoda tahlilchisi (rekursiv tushish) ---------- */
 function tokenize(s) {
-  const map = { "u": "∪", "U": "∪", "+": "∪", "|": "∪", "∪": "∪", "n": "∩", "*": "∩", "&": "∩", "∩": "∩", "-": "\\", "\\": "\\", "^": "Δ", "Δ": "Δ", "'": "ᶜ", "ᶜ": "ᶜ", "(": "(", ")": ")", "A": "A", "a": "A", "B": "B", "b": "B", "C": "C", "c": "C", "∅": "∅", "Ø": "∅", "0": "∅", "Ω": "Ω" };
+  const map = { "u": "∪", "U": "Ω", "+": "∪", "|": "∪", "∪": "∪", "n": "∩", "*": "∩", "&": "∩", "∩": "∩", "-": "\\", "\\": "\\", "^": "Δ", "Δ": "Δ", "'": "ᶜ", "ᶜ": "ᶜ", "(": "(", ")": ")", "A": "A", "a": "A", "B": "B", "b": "B", "C": "C", "c": "C", "∅": "∅", "Ø": "∅", "0": "∅", "Ω": "Ω" };
   const t = [];
   for (const ch of s) { if (/\s/.test(ch)) continue; if (!map[ch]) throw `Noma'lum belgi: «${ch}»`; t.push(map[ch]); }
   return t;
@@ -226,17 +236,20 @@ function drawVenn() {
   // Elementlarni sohalarga joylash
   const byReg = Array.from({ length: 8 }, () => []);
   state.U.forEach(x => byReg[regOf(x)].push(x));
+  // har bir soha uchun qator kengligi (belgilarda); uzun nom 9 belgigacha qisqartiriladi — to'liq nomi ro'yxatda
+  const short = x => x.length > 9 ? x.slice(0, 8) + "…" : x;
   byReg.forEach((els, r) => {
-    const [ax, ay] = ANCH[r], per = r === 0 ? 3 : r === 7 ? 3 : 4, maxL = r === 0 ? 12 : r === 7 ? 3 : 4;
-    const lines = [];
-    for (let i = 0; i < els.length; i += per) lines.push(els.slice(i, i + per));
+    const [ax, ay] = ANCH[r], budget = r === 0 ? 26 : r === 7 ? 11 : 15, maxL = r === 0 ? 12 : r === 7 ? 3 : 4;
+    const lines = []; let cur = [], len = 0;
+    els.forEach(x => { const t = short(x); if (cur.length && len + 1 + t.length > budget) { lines.push(cur); cur = []; len = 0; } cur.push(t); len += (cur.length > 1 ? 1 : 0) + t.length; });
+    if (cur.length) lines.push(cur);
     let shown = lines.slice(0, maxL);
     const rest = els.length - shown.flat().length;
     const y0 = r === 0 ? ay : ay - (shown.length - 1) * 8;
     shown.forEach((ln, k) => g += `<text class="el ${state.R.has(r) ? "in" : ""}" x="${ax}" y="${y0 + k * 16}">${esc(ln.join(" "))}</text>`);
     if (rest > 0) g += `<text class="el" x="${ax}" y="${y0 + shown.length * 16}">+${rest} ta</text>`;
   });
-  $("venn").innerHTML = g;
+  patch($("venn"), g); // sohalar saqlanadi — bo'yalishi silliq o'zgaradi
   state.byReg = byReg;
 }
 const vt = tipper($("vWrap"), $("vTip"));
@@ -258,8 +271,9 @@ function render() {
   const [A, B, C] = state.S, U = state.U;
   let ast = null;
   try { ast = parse($("expr").value); $("exprErr").textContent = ""; }
-  catch (e) { $("exprErr").textContent = e; }
-  if (ast) { state.R = new Set(); for (let r = 0; r < 8; r++) if (ev(ast, [r >> 2 & 1, r >> 1 & 1, r & 1].map(Boolean))) state.R.add(r); }
+  catch (e) { $("exprErr").textContent = e + (state.okExpr ? ` — quyida oxirgi to'g'ri ifoda ${state.okExpr} natijasi` : ""); }
+  if (ast) { state.okExpr = $("expr").value.trim(); state.R = new Set(); for (let r = 0; r < 8; r++) if (ev(ast, [r >> 2 & 1, r >> 1 & 1, r & 1].map(Boolean))) state.R.add(r); }
+  else if (!state.okExpr) state.R = new Set();
   const res = U.filter(x => state.R.has(regOf(x)));
   state.res = res;
   document.querySelectorAll("#exprPresets button").forEach(b => b.classList.toggle("on", b.dataset.e.replace(/\s/g, "") === $("expr").value.replace(/\s/g, "")));
@@ -270,7 +284,8 @@ function render() {
   $("kUni").textContent = uni;
   $("kPow").textContent = big(2n ** BigInt(res.length));
   $("kReg").textContent = state.R.size;
-  $("vennTitle").textContent = `Venn diagrammasi · X = ${$("expr").value.trim() || "—"} · |X| = ${res.length}`;
+  // sarlavhada natija qaysi ifodaga tegishli ekani ko'rsatiladi (xato ifoda matni bilan eski natija chalkashmasin)
+  $("vennTitle").textContent = `Venn diagrammasi · X = ${state.okExpr || "—"} · |X| = ${res.length}${ast ? "" : " (oxirgi to'g'ri ifoda)"}`;
   drawVenn();
 
   // Inklyuziya-ekskluziya
@@ -297,7 +312,7 @@ function render() {
 
   // Bit maskalar
   const bitRow = (name, set, cls = "") => `<div class="${cls}"><b>${name}</b>${U.map(x => `<i class="${set.includes(x) ? "one" : ""}" title="${esc(x)}">${set.includes(x) ? 1 : 0}</i>`).join("")}</div>`;
-  $("bits").innerHTML = `<div><b>U</b>${U.map(x => `<i title="${esc(x)}">·</i>`).join("")}</div>` + bitRow("A", A) + bitRow("B", B) + bitRow("C", C) + bitRow("X", res, "res");
+  patch($("bits"), `<div><b>U</b>${U.map(x => `<i title="${esc(x)}">·</i>`).join("")}</div>` + bitRow("A", A) + bitRow("B", B) + bitRow("C", C) + bitRow("X", res, "res"));
 
   // Statistika
   const AB = I(0, 1), AuB = U.filter(x => A.includes(x) || B.includes(x)).length;
@@ -309,9 +324,12 @@ function render() {
     <dt>Jakkard o'xshashligi</dt><dd>|A∩B| / |A∪B| = ${AB}/${AuB} = ${AuB ? (AB / AuB).toFixed(3) : "—"}</dd>
     <dt>A ⊆ B ?</dt><dd>${A.every(x => B.includes(x)) ? "ha" : "yo'q"}</dd>
     <dt>X elementlari</dt><dd>${res.length ? esc(res.slice(0, 20).join(", ")) + (res.length > 20 ? " …" : "") : "∅"}</dd>`;
-  const lhs = U.filter(x => !A.includes(x) && !B.includes(x)).length, lhs2 = U.filter(x => !(A.includes(x) && B.includes(x))).length;
-  $("morgan").innerHTML = `De Morgan qonunlari shu to'plamlarda: |(A ∪ B)ᶜ| = |Aᶜ ∩ Bᶜ| = <b>${lhs}</b> <span class="ck">✓</span>, ` +
-    `|(A ∩ B)ᶜ| = |Aᶜ ∪ Bᶜ| = <b>${lhs2}</b> <span class="ck">✓</span>. Ikkala tomonning sohalar jadvali bir xil, shuning uchun tenglik har qanday to'plamlar uchun o'rinli.`;
+  // De Morgan: ikkala tomon alohida hisoblanadi va solishtiriladi
+  const inA = x => A.includes(x), inB = x => B.includes(x), cnt = f => U.filter(f).length;
+  const l1 = cnt(x => !(inA(x) || inB(x))), r1 = cnt(x => !inA(x) && !inB(x)), l2 = cnt(x => !(inA(x) && inB(x))), r2 = cnt(x => !inA(x) || !inB(x));
+  const mk = (l, r) => l === r ? `<span class="ck">✓</span>` : `<span style="color:var(--hl);font-weight:600">✗</span>`;
+  $("morgan").innerHTML = `De Morgan qonunlari shu to'plamlarda: |(A ∪ B)ᶜ| = <b>${l1}</b>, |Aᶜ ∩ Bᶜ| = <b>${r1}</b> ${mk(l1, r1)}; ` +
+    `|(A ∩ B)ᶜ| = <b>${l2}</b>, |Aᶜ ∪ Bᶜ| = <b>${r2}</b> ${mk(l2, r2)}. Ikkala tomonning sohalar jadvali bir xil, shuning uchun tenglik har qanday to'plamlar uchun o'rinli.`;
   renderList();
 }
 

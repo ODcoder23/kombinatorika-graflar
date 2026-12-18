@@ -33,6 +33,7 @@
       <input type="range" id="speed" min="60" max="900" value="500" style="width:100%" aria-label="Tezlik">
     </div>
     <div class="btns"><button class="btn ghost" id="resetBtn">⟲</button><button class="btn ghost" id="prevBtn">←</button><button class="btn ghost" id="nextBtn">→</button><button class="btn acc" id="playBtn">▶ Yurish</button></div>
+    <div class="keys"><kbd>Probel</kbd> yurish/pauza · <kbd>←</kbd> <kbd>→</kbd> qadam</div>
     <div class="verdict" id="verdict"></div>
   </div>
 
@@ -71,7 +72,7 @@
   <div class="card stats">
     <h2>Shartlar tekshiruvi</h2>
     <dl id="stats"></dl>
-    <p class="note">Dirak: n ≥ 3 va har bir deg(v) ≥ n/2 ⇒ Gamilton sikli bor. Ore: qo'shni bo'lmagan har bir juftlik uchun deg(u) + deg(v) ≥ n ⇒ bor.
+    <p class="note">Dirak: oddiy grafda n ≥ 3 va har bir deg(v) ≥ n/2 ⇒ Gamilton sikli bor. Ore: qo'shni bo'lmagan har bir juftlik uchun deg(u) + deg(v) ≥ n ⇒ bor.
     Bu shartlar <b>yetarli, lekin zarur emas</b>: C₆ ularni qanoatlantirmaydi, lekin o'zi Gamilton sikli.</p>
   </div>
   <div class="card">
@@ -132,60 +133,101 @@ function fleury(G, start) {
   for (let step = 0; step < G.edges.length; step++) {
     const cand = G.edges.map((e, j) => j).filter(j => alive[j] && (G.edges[j].u === u || G.edges[j].v === u));
     if (!cand.length) break;
-    let pick = cand[0], bridge = true;
+    let pick = cand[0], bridge = false;
     if (cand.length > 1) {
+      bridge = true;
+      const before = reach(u, alive);
       for (const j of cand) {
-        const before = reach(u, alive); alive[j] = false; const v = G.edges[j].u === u ? G.edges[j].v : G.edges[j].u; const after = reach(v, alive); alive[j] = true;
+        alive[j] = false; const v = G.edges[j].u === u ? G.edges[j].v : G.edges[j].u; const after = reach(v, alive); alive[j] = true;
         if (after >= before) { pick = j; bridge = false; break; }
       }
-    } else bridge = false;
+    }
     alive[pick] = false; used.push(pick);
     const v = G.edges[pick].u === u ? G.edges[pick].v : G.edges[pick].u;
-    notes.push(cand.length > 1 ? `${cand.length} ta variantdan ko'prik bo'lmagani tanlandi` : "yagona qirra");
+    notes.push(cand.length === 1 ? "yagona qirra" : bridge ? `${cand.length} ta variantning hammasi ko'prik — majburan ko'prik kesildi` : `${cand.length} ta variantdan ko'prik bo'lmagani tanlandi`);
     path.push(v); u = v;
   }
   return { path, used, notes, complete: used.length === G.edges.length };
 }
+/* Gamilton: sikl bitta tugundan qidiriladi (sikl bo'lsa, u har bir tugundan o'tadi).
+   Sikl bo'lmasa, yo'l barcha boshlang'ich tugunlardan qidiriladi (avval tanlangan tugundan) —
+   yo'lning boshlanishi muhim: K₂,₃ da A dan boshlanadigan yo'l yo'q, lekin C dan bor. */
+const HLIM = 300000;
 function hamilton(G, start) {
   const n = G.pos.length, A = G.pos.map(() => new Set()); G.edges.forEach(e => { if (e.u !== e.v) { A[e.u].add(e.v); A[e.v].add(e.u); } });
-  let steps = 0, best = [start], cycle = null, count = 0;
-  const vis = new Array(n).fill(false), path = [start]; vis[start] = true;
-  const LIM = 300000;
-  (function rec(u) {
-    if (steps > LIM || cycle) return;
-    steps++;
-    if (path.length > best.length) best = path.slice();
-    if (path.length === n) { if (A[u].has(start)) cycle = [...path, start]; return; }
-    for (const v of A[u]) if (!vis[v]) { vis[v] = true; path.push(v); rec(v); path.pop(); vis[v] = false; if (cycle) return; }
-  })(start);
-  return { cycle, best, steps, aborted: steps > LIM };
+  let steps = 0, best = [start], fullFromStart = null;
+  const vis = new Array(n).fill(false);
+  function search(s, wantCycle) {
+    const path = [s]; vis.fill(false); vis[s] = true; let found = null;
+    (function rec(u) {
+      if (found || steps > HLIM) return;
+      steps++;
+      if (path.length > best.length) best = path.slice();
+      if (path.length === n) {
+        if (!wantCycle) found = path.slice();
+        else { if (n >= 3 && A[u].has(s)) found = [...path, s]; else if (!fullFromStart) fullFromStart = path.slice(); }
+        return;
+      }
+      for (const v of A[u]) if (!vis[v]) { vis[v] = true; path.push(v); rec(v); path.pop(); vis[v] = false; if (found || steps > HLIM) return; }
+    })(s);
+    return found;
+  }
+  const cycle = n >= 3 ? search(start, true) : null;
+  let path = cycle ? cycle.slice(0, -1) : fullFromStart, pathStart = path ? start : -1;
+  if (!path && steps <= HLIM)
+    for (const s of [start, ...G.pos.map((_, i) => i).filter(i => i !== start)]) {
+      if (n >= 3 && s === start) continue; // tanlangan tugundan barcha yo'llar sikl qidiruvida ko'rib chiqildi
+      path = search(s, false); if (path) { pathStart = s; break; }
+      if (steps > HLIM) break;
+    }
+  return { cycle, path, pathStart, best: cycle || path || best, steps, aborted: steps > HLIM && !cycle && !path };
+}
+/* Ikki bo'laklilik (2-rang) — bo'laklar o'lchami Gamilton uchun zarur shartni beradi */
+function bipartite(G) {
+  const n = G.pos.length, A = adjList(G), col = new Array(n).fill(-1), size = [0, 0];
+  for (let s = 0; s < n; s++) {
+    if (col[s] >= 0) continue; col[s] = 0; size[0]++; const q = [s];
+    while (q.length) { const u = q.shift(); for (const { v } of A[u]) { if (u === v) return null; if (col[v] < 0) { col[v] = 1 - col[u]; size[col[v]]++; q.push(v); } else if (col[v] === col[u]) return null; } }
+  }
+  return size;
 }
 
+function connectedAll(G) {
+  const n = G.pos.length, A = adjList(G), seen = new Array(n).fill(false), st = [0]; seen[0] = true; let c = 1;
+  while (st.length) { const u = st.pop(); for (const { v } of A[u]) if (!seen[v]) { seen[v] = true; c++; st.push(v); } }
+  return c === n;
+}
 function compute() {
   const G = state.G, n = G.pos.length, d = degs(G), odd = d.map((x, i) => x % 2 ? i : -1).filter(i => i >= 0);
   state.start = Math.min(state.start, Math.max(0, n - 1));
   const conn = connectedNonIso(G);
   let eu = "yo'q";
   if (G.edges.length && conn && odd.length === 0) eu = "sikl ✓"; else if (G.edges.length && conn && odd.length === 2) eu = "yo'l ✓";
-  // Eyler yo'li uchun boshlanish toq tugundan bo'lishi shart
-  let startE = state.start;
-  if (odd.length === 2 && !odd.includes(startE)) startE = odd[0];
+  // Eyler yo'li uchun boshlanish toq tugundan bo'lishi shart; yakkalangan tugundan esa yo'l qurib bo'lmaydi
+  let startE = state.start, moved = "";
+  if (odd.length === 2 && !odd.includes(startE)) { startE = odd[0]; moved = "toq tugun"; }
+  else if (G.edges.length && !d[startE]) { startE = d.findIndex(x => x > 0); moved = `${G.labels[state.start]} yakkalangan`; }
   const fl = n ? fleury(G, startE) : { path: [], used: [], notes: [], complete: false };
-  const hm = n >= 3 ? hamilton(G, state.start) : { cycle: null, best: [], steps: 0 };
+  const hm = n ? hamilton(G, state.start) : { cycle: null, path: null, pathStart: -1, best: [], steps: 0 };
   state.res = { fl, hm, eu, odd, d, conn, startE };
-  $("kEu").textContent = eu; $("kHam").textContent = hm.cycle ? "sikl ✓" : hm.best.length === n && n ? "yo'l ✓" : hm.aborted ? "noma'lum" : "yo'q";
+  $("kEu").textContent = eu; $("kHam").textContent = hm.cycle ? "sikl ✓" : hm.path ? "yo'l ✓" : hm.aborted ? "noma'lum" : "yo'q";
   $("kOdd").textContent = `${odd.length} ta`; $("kSteps").textContent = fmt(hm.steps);
   document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === state.preset));
   $("start").innerHTML = G.labels.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join(""); $("start").value = state.start;
 
   // Verdikt
-  const V = state.task === "euler"
-    ? (eu === "sikl ✓" ? `Barcha ${G.edges.length} ta qirra bitta yopiq yo'lda: <span class="ck">Eyler sikli</span>. Fleri algoritmi uni ${G.labels[startE]} dan quradi.`
-      : eu === "yo'l ✓" ? `Toq tugunlar: ${odd.map(i => G.labels[i]).join(" va ")}. <span class="ck">Eyler yo'li</span> ulardan birida boshlanib, ikkinchisida tugaydi (boshlanish avtomatik ${G.labels[startE]} qilindi).`
-      : `<span class="no">Eyler yo'li yo'q</span>: ${!conn ? "qirralar bog'lamli emas" : `toq darajali tugunlar ${odd.length} ta (${odd.map(i => G.labels[i]).join(", ")})`}. Algoritm iloji boricha uzoq yo'l quradi va to'xtaydi.`)
-    : (hm.cycle ? `<span class="ck">Gamilton sikli topildi</span>: ${hm.cycle.map(i => G.labels[i]).join(" → ")}. Backtracking ${fmt(hm.steps)} ta holatni ko'rib chiqdi.`
-      : hm.best.length === n && n ? `<span class="no">Gamilton sikli yo'q</span>, lekin Gamilton yo'li bor: ${hm.best.map(i => G.labels[i]).join(" → ")}. ${fmt(hm.steps)} ta holat to'liq tekshirildi.`
-      : `<span class="no">Gamilton sikli ham, yo'li ham ${G.labels[state.start] || ""} dan boshlab topilmadi</span> — ${fmt(hm.steps)} ta holat tekshirildi. Eng uzun zanjir: ${hm.best.length} ta tugun.`);
+  const L = i => G.labels[i], bip = n ? bipartite(G) : null, simpleConn = n && connectedAll(G);
+  const why = !n ? "" : !simpleConn && n > 1 ? " Sabab: graf bog'lamli emas." : bip && Math.abs(bip[0] - bip[1]) > 1 ? ` Sabab: graf ikki bo'lakli, bo'laklar ${bip[0]} va ${bip[1]} — farq 1 dan katta.` : "";
+  const V = !n ? "Grafni chizing yoki tayyor grafni tanlang." : state.task === "euler"
+    ? (eu === "sikl ✓" ? `Barcha ${G.edges.length} ta qirra bitta yopiq yo'lda: <span class="ck">Eyler sikli</span>. Fleri algoritmi uni ${L(startE)} dan quradi${moved ? ` (${moved}, shuning uchun boshlanish ${L(startE)} qilindi)` : ""}.`
+      : eu === "yo'l ✓" ? `Toq tugunlar: ${odd.map(L).join(" va ")}. <span class="ck">Eyler yo'li</span> ulardan birida boshlanib, ikkinchisida tugaydi${moved ? ` (boshlanish avtomatik ${L(startE)} qilindi)` : ""}.`
+      : !G.edges.length ? `<span class="no">Qirralar yo'q</span> — aylanib chiqadigan narsa yo'q.`
+      : `<span class="no">Eyler yo'li yo'q</span>: ${!conn ? "qirralar bog'lamli emas" : `toq darajali tugunlar ${odd.length} ta (${odd.map(L).join(", ")})`}. Fleri algoritmi ${L(startE)} dan yuradi va qirralar tugagan joyda to'xtaydi: ${fl.used.length} / ${G.edges.length} qirra (bu eng uzun yo'l bo'lishi shart emas).`)
+    : (hm.cycle ? `<span class="ck">Gamilton sikli topildi</span>: ${hm.cycle.map(L).join(" → ")}. Backtracking ${fmt(hm.steps)} ta holatni ko'rib chiqdi.`
+      : hm.path ? `<span class="no">Gamilton sikli yo'q</span>, lekin <span class="ck">Gamilton yo'li bor</span>: ${hm.path.map(L).join(" → ")}.` +
+          (hm.pathStart !== state.start ? ` ${L(state.start)} dan boshlanadigan yo'l yo'q — yo'l ${L(hm.pathStart)} dan boshlanadi.` : "") + ` Jami ${fmt(hm.steps)} ta holat tekshirildi.`
+      : hm.aborted ? `<span class="no">Natija noma'lum</span>: qidiruv ${fmt(HLIM)} ta holatdan keyin to'xtatildi. Hozircha topilgan eng uzun zanjir: ${hm.best.length} ta tugun.`
+      : `<span class="no">Gamilton sikli ham, yo'li ham yo'q</span> — barcha ${n} ta boshlang'ich tugun bo'yicha ${fmt(hm.steps)} ta holat to'liq tekshirildi. Eng uzun oddiy zanjir: ${hm.best.length} ta tugun.${why}`);
   $("verdict").innerHTML = V;
 
   // Kod
@@ -214,19 +256,21 @@ function compute() {
     ? `Eyler masalasi <b>polinomial</b>: Fleri O(|E|²), Hierholzer O(|E|). Logistika: pochta va qor tozalash mashinalari barcha ko'chalarni bir martadan aylanishi (Xitoy pochtachisi masalasi).`
     : `Gamilton masalasi <b>NP-to'liq</b>: eng yomon holatda n! gacha holat. Bu grafda ${fmt(hm.steps)} ta holat ko'rildi. Kommivoyajer (TSP) masalasi — vaznli grafdagi eng arzon Gamilton sikli.`;
 
-  // Shartlar
-  const nonAdj = []; const Aset = G.pos.map(() => new Set()); G.edges.forEach(e => { Aset[e.u].add(e.v); Aset[e.v].add(e.u); });
+  // Shartlar — Dirak va Ore oddiy graf uchun: karrali qirralar va sirtmoqlar hisobga olinmaydi
+  const nonAdj = []; const Aset = G.pos.map(() => new Set()); G.edges.forEach(e => { if (e.u !== e.v) { Aset[e.u].add(e.v); Aset[e.v].add(e.u); } });
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (!Aset[i].has(j)) nonAdj.push([i, j]);
-  const dirac = n >= 3 && d.every(x => x >= n / 2), ore = n >= 3 && nonAdj.every(([i, j]) => d[i] + d[j] >= n);
-  const fail = nonAdj.find(([i, j]) => d[i] + d[j] < n);
+  const ds = Aset.map(a => a.size), multi = ds.some((x, i) => x !== d[i]);
+  const dirac = n >= 3 && ds.every(x => x >= n / 2), ore = n >= 3 && nonAdj.every(([i, j]) => ds[i] + ds[j] >= n);
+  const fail = nonAdj.find(([i, j]) => ds[i] + ds[j] < n);
   $("stats").innerHTML = `
     <dt>Bog'lamlilik</dt><dd>${conn ? "bog'lamli" : "bog'lamli emas"}</dd>
     <dt>Darajalar</dt><dd>${G.labels.map((l, i) => `${l}:${d[i]}`).join(" ")}</dd>
     <dt>Eyler mezoni</dt><dd>${odd.length === 0 ? "barcha darajalar juft" : `${odd.length} ta toq daraja`}</dd>
-    <dt>Dirak (deg ≥ ${n / 2})</dt><dd>${dirac ? '<span class="ck">bajariladi</span>' : `bajarilmaydi (min deg = ${n ? Math.min(...d) : 0})`}</dd>
-    <dt>Ore (deg u + deg v ≥ ${n})</dt><dd>${ore ? '<span class="ck">bajariladi</span>' : fail ? `bajarilmaydi: ${G.labels[fail[0]]}, ${G.labels[fail[1]]} → ${d[fail[0]] + d[fail[1]]}` : "—"}</dd>
-    <dt>Backtracking</dt><dd>${fmt(hm.steps)} holat${hm.aborted ? " (chegara)" : ""}</dd>
-    <dt>Ikki bo'lakli muvozanat</dt><dd>${state.preset === "K₂,₃" ? "2 ≠ 3 — Gamilton sikli bo'lishi mumkin emas" : "—"}</dd>`;
+    ${multi ? `<dt>Oddiy darajalar</dt><dd>${G.labels.map((l, i) => `${l}:${ds[i]}`).join(" ")} <span style="color:var(--muted)">(karrali qirralarsiz — Dirak/Ore shu bilan)</span></dd>` : ""}
+    <dt>Dirak (deg ≥ ${n / 2})</dt><dd>${n < 3 ? "n ≥ 3 kerak" : dirac ? '<span class="ck">bajariladi</span>' : `bajarilmaydi (min deg = ${Math.min(...ds)})`}</dd>
+    <dt>Ore (deg u + deg v ≥ ${n})</dt><dd>${n < 3 ? "n ≥ 3 kerak" : ore ? '<span class="ck">bajariladi</span>' : `bajarilmaydi: ${L(fail[0])}, ${L(fail[1])} → ${ds[fail[0]] + ds[fail[1]]}`}</dd>
+    <dt>Backtracking</dt><dd>${fmt(hm.steps)} holat${hm.aborted ? " (chegaraga yetdi)" : ""}</dd>
+    <dt>Ikki bo'laklilik</dt><dd>${!n ? "—" : !bip ? "ikki bo'lakli emas" : bip[0] === bip[1] ? `ha, ${bip[0]} + ${bip[1]} — teng` : `ha, ${bip[0]} + ${bip[1]} — teng emas ⇒ Gamilton sikli bo'lishi mumkin emas${Math.abs(bip[0] - bip[1]) > 1 ? ", yo'li ham" : ""}`}</dd>`;
 
   // To'ldiruvchi
   const ce = nonAdj.map(([u, v]) => ({ u, v }));
@@ -240,21 +284,22 @@ function compute() {
 
 function frame(i) {
   const G = state.G, r = state.res; if (!r) return;
-  let edgeOrder = {}, nodeOn = new Set(), cur = -1, last = -1, log = [];
+  let edgeOrder = {}, nodeOn = new Set(), cur = -1, last = -1, lastRev = false, log = [];
   if (state.task === "euler") {
     r.fl.used.slice(0, i).forEach((j, t) => edgeOrder[j] = t + 1);
-    r.fl.path.slice(0, i + 1).forEach(v => nodeOn.add(v)); cur = r.fl.path[i]; last = r.fl.used[i - 1];
+    r.fl.path.slice(0, i + 1).forEach(v => nodeOn.add(v)); cur = r.fl.path[i]; last = r.fl.used[i - 1] ?? -1;
+    if (last >= 0) lastRev = G.edges[last].u !== r.fl.path[i - 1];
     log = r.fl.used.map((j, t) => [t + 1, `${G.labels[r.fl.path[t]]} → ${G.labels[r.fl.path[t + 1]]}`, r.fl.notes[t]]);
   } else {
-    const seq = r.hm.cycle || r.hm.best;
-    for (let t = 0; t < Math.min(i, seq.length - 1); t++) { const a = seq[t], b = seq[t + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (e.u === b && e.v === a)); if (j >= 0) { edgeOrder[j] = t + 1; if (t === i - 1) last = j; } }
+    const seq = r.hm.best;
+    for (let t = 0; t < Math.min(i, seq.length - 1); t++) { const a = seq[t], b = seq[t + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (e.u === b && e.v === a)); if (j >= 0) { edgeOrder[j] = t + 1; if (t === i - 1) { last = j; lastRev = G.edges[j].u !== a; } } }
     seq.slice(0, i + 1).forEach(v => nodeOn.add(v)); cur = seq[Math.min(i, seq.length - 1)];
     log = seq.slice(1).map((v, t) => [t + 1, `${G.labels[seq[t]]} → ${G.labels[v]}`, t === seq.length - 2 && r.hm.cycle ? "sikl yopildi" : `${t + 2}-tugunga kirildi`]);
   }
   const G2 = { ...G, edges: G.edges.map((e, j) => ({ ...e, w: edgeOrder[j] })) };
-  drawGraph($("graph"), G2, { W, H, weights: true, nodeCls: v => (v === cur ? "hl" : nodeOn.has(v) ? "on" : "") + (v === ed.sel ? " sel" : ""), edgeCls: j => j === last ? "hl" : edgeOrder[j] ? "on" : "", empty: "Bo'sh joyni bosib tugun qo'shing" });
-  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
-  $("log").innerHTML = `<tr><th>#</th><th>O'tish</th><th>Izoh</th></tr>` + (log.length ? log.map((l, t) => `<tr class="${t === i - 1 ? "cur" : ""}"><td class="mono">${l[0]}</td><td class="mono">${l[1]}</td><td>${l[2]}</td></tr>`).join("") : `<tr><td colspan="3">Yo'l bo'sh</td></tr>`);
+  drawGraph($("graph"), G2, { W, H, weights: true, nodeCls: v => (v === cur ? "hl cur" : nodeOn.has(v) ? "on" : "") + (v === ed.sel ? " sel" : ""), edgeCls: j => j === last ? "hl" + (lastRev ? " rev" : "") : edgeOrder[j] ? "on" : "", empty: "Bo'sh joyni bosib tugun qo'shing" });
+  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing (Esc — bekor qilish)` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+  patch($("log"), `<tr><th>#</th><th>O'tish</th><th>Izoh</th></tr>` + (log.length ? log.map((l, t) => `<tr class="${t === i - 1 ? "cur" : ""}"><td class="mono">${l[0]}</td><td class="mono">${l[1]}</td><td>${l[2]}</td></tr>`).join("") : `<tr><td colspan="3">Yo'l bo'sh</td></tr>`));
   $("logTitle").textContent = `Qadamlar · ${i} / ${pl ? count() : 0}`;
 }
 const count = () => !state.res ? 0 : state.task === "euler" ? state.res.fl.used.length : Math.max(0, (state.res.hm.cycle || state.res.hm.best).length - 1);
@@ -263,6 +308,7 @@ $("playBtn").addEventListener("click", () => pl.play());
 $("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
 $("prevBtn").addEventListener("click", () => pl.prev());
 $("resetBtn").addEventListener("click", () => pl.reset());
+playerKeys({ play: $("playBtn"), next: $("nextBtn"), prev: $("prevBtn"), reset: $("resetBtn") });
 
 load("Uycha (konvert)");
 }

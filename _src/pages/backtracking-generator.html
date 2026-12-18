@@ -8,21 +8,26 @@
 /*BASE*/
 :root { --accent: light-dark(#2d6a4f, #74c69d); --accent-soft: light-dark(#dcefe4, #1b3a2b); --bar: light-dark(#a8d5ba, #2f5e45); }
 svg.tree { display: block; height: auto; }
-svg.tree line { stroke: var(--line); stroke-width: 1.5; }
+svg.tree line { stroke: var(--line); stroke-width: 1.5; transition: stroke .3s, stroke-width .3s; }
 svg.tree line.on { stroke: var(--accent); stroke-width: 2.5; }
 svg.tree line.cur { stroke: var(--hl); stroke-width: 3.5; }
-svg.tree circle { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+svg.tree circle { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; transition: fill .3s, stroke .3s; }
+svg.tree .ring { fill: none; stroke: var(--hl); stroke-width: 2; opacity: .55; transition: transform .32s cubic-bezier(.4,0,.2,1); pointer-events: none; }
+svg.tree .ring.dense { stroke-width: 1.5; }
 svg.tree .v circle { stroke: var(--accent); fill: var(--accent-soft); }
 svg.tree .o circle { fill: var(--accent); stroke: var(--accent); }
 svg.tree .cur circle { fill: var(--hl); stroke: var(--hl); }
 svg.tree text { font: 600 11px var(--f-mono); fill: var(--muted); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 svg.tree .v text, svg.tree .o text { fill: var(--ink); }
 svg.tree .o text, svg.tree .cur text { fill: var(--panel); }
-svg.tree .lbl { font: 10px var(--f-mono); fill: var(--muted); }
+svg.tree .lbl { font: 10px var(--f-mono); fill: var(--muted); opacity: 0; transition: opacity .35s; }
+svg.tree .lbl.show { opacity: 1; }
+svg.tree text { transition: fill .3s; }
 .outs { display: flex; flex-wrap: wrap; gap: 5px; max-height: 150px; overflow: auto; }
 .outs span { font: 12px var(--f-mono); padding: 2px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); }
-.outs span.new { background: var(--hl); color: var(--panel); }
-pre.code .ln { display: block; padding: 0 4px; border-radius: 3px; }
+.outs span { transition: background-color .4s, color .4s; }
+.outs span.new { background: var(--hl); color: var(--panel); animation: pop-in .35s cubic-bezier(.2,.9,.3,1.3); }
+pre.code .ln { display: block; padding: 0 4px; border-radius: 3px; transition: background-color .2s, box-shadow .2s; }
 pre.code .ln.on { background: var(--hl-soft); box-shadow: inset 3px 0 0 var(--hl); }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .modes button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 7px 8px; cursor: pointer; text-align: left; font: 13px var(--f-body); min-height: 44px; }
@@ -65,6 +70,7 @@ pre.code .ln.on { background: var(--hl-soft); box-shadow: inset 3px 0 0 var(--hl
     </div>
     <button class="btn acc" id="playBtn" style="margin-top:8px">▶ Ishga tushirish</button>
     <button class="btn ghost" id="endBtn" style="margin-top:8px">Oxirigacha ⇥</button>
+    <div class="keys"><kbd>Probel</kbd> ijro/pauza · <kbd>←</kbd> <kbd>→</kbd> qadam · <kbd>Home</kbd> <kbd>End</kbd></div>
   </div>
 
   <div>
@@ -138,7 +144,9 @@ $("modes").addEventListener("click", e => {
   if (state.mode === "Pb" && new Set(parseEls()).size === parseEls().length) $("elems").value = "A, A, B, C";
   build();
 });
-const parseEls = () => $("elems").value.split(/[,\s]+/).filter(Boolean).slice(0, 8);
+const MAXE = 8;
+const rawEls = () => $("elems").value.split(/[,\s]+/).filter(Boolean);
+const parseEls = () => rawEls().slice(0, MAXE);
 $("elems").addEventListener("input", build);
 $("kNum").addEventListener("input", e => { const v = +e.target.value; if (v >= 1 && v <= 6) { state.k = v; build(); } });
 $("kRange").addEventListener("input", e => { state.k = +e.target.value; build(); });
@@ -198,8 +206,10 @@ const CODE = {
 };
 const codeKey = () => mode().rep === "multi" ? "multi" : mode().ord ? "ord" : "comb";
 
-/* ---------- Chizish ---------- */
-let layout = null;
+/* ---------- Chizish ----------
+   Daraxt build() da bir marta chiziladi; har bir kadrda faqat sinflar almashtiriladi —
+   shu sababli ranglar CSS o'tishi bilan silliq o'zgaradi va katta daraxtda ham tez ishlaydi. */
+let layout = null, T = null;
 function doLayout() {
   const { nodes, k } = state.tree;
   let leaf = 0; const X = new Array(nodes.length);
@@ -207,27 +217,47 @@ function doLayout() {
   const sp = Math.max(22, Math.min(60, 740 / Math.max(1, leaf))), W = Math.max(760, leaf * sp + 40), lh = 64, H = (k + 1) * lh + 10;
   layout = { X: X.map(x => 20 + sp / 2 + x * sp + (W - 40 - leaf * sp) / 2), Y: nodes.map(n => 24 + n.depth * lh), W, H, leaf };
 }
-function draw(i) {
-  const { nodes, ev } = state.tree, { X, Y, W, H } = layout;
-  const seen = new Set([0]), outSet = new Set(); let cur = 0;
-  for (let j = 0; j < i; j++) { const e = ev[j]; if (e.t === "push" || e.t === "enter") { seen.add(e.id); cur = e.id; } if (e.t === "out") outSet.add(e.id); if (e.t === "pop") cur = e.back; if (e.t === "skip") cur = e.id; }
-  const onPath = new Set(); for (let c = cur; c >= 0; c = nodes[c].p) onPath.add(c);
-  const dense = nodes.length > 400;
-  let g = "";
-  nodes.forEach(nd => { if (nd.p >= 0) g += `<line class="${onPath.has(nd.id) ? "cur" : seen.has(nd.id) ? "on" : ""}" x1="${X[nd.p]}" y1="${Y[nd.p]}" x2="${X[nd.id]}" y2="${Y[nd.id]}"/>`; });
+function renderTree() {
+  const { nodes } = state.tree, { X, Y, W, H, leaf } = layout;
+  const dense = nodes.length > 400, r = dense ? 6 : 11, lbl = !dense && leaf <= 40;
+  let ls = "", ns = "";
+  nodes.forEach(nd => { if (nd.p >= 0) ls += `<line x1="${X[nd.p]}" y1="${Y[nd.p]}" x2="${X[nd.id]}" y2="${Y[nd.id]}"/>`; });
   nodes.forEach(nd => {
-    const cls = nd.id === cur ? "cur" : outSet.has(nd.id) ? "o" : seen.has(nd.id) ? "v" : "";
-    const r = dense ? 6 : 11;
-    g += `<g class="${cls}"><circle cx="${X[nd.id]}" cy="${Y[nd.id]}" r="${r}"/>${dense ? "" : `<text x="${X[nd.id]}" y="${Y[nd.id]}">${esc(nd.label)}</text>`}</g>`;
-    if (nd.out && outSet.has(nd.id) && !dense && layout.leaf <= 40) g += `<text class="lbl" x="${X[nd.id]}" y="${Y[nd.id] + 22}">${esc(nd.path.join(""))}</text>`;
+    ns += `<g><circle cx="${X[nd.id]}" cy="${Y[nd.id]}" r="${r}"/>${dense ? "" : `<text x="${X[nd.id]}" y="${Y[nd.id]}">${esc(nd.label)}</text>`}</g>`;
+    if (nd.out && lbl) ns += `<text class="lbl" data-o="${nd.id}" x="${X[nd.id]}" y="${Y[nd.id] + 22}">${esc(nd.path.join(""))}</text>`;
   });
   const svg = $("tree");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = W > 760 ? W + "px" : "100%";
-  svg.innerHTML = g;
+  svg.innerHTML = `<g>${ls}</g><circle class="ring${dense ? " dense" : ""}" cx="0" cy="0" r="${r + 5}"/><g>${ns}</g>`;
+  const lines = svg.firstChild.children, gs = svg.lastChild.querySelectorAll(":scope > g"), lb = {};
+  svg.lastChild.querySelectorAll(".lbl").forEach(t => lb[t.dataset.o] = t);
+  const line = []; let li = 0; nodes.forEach(nd => { if (nd.p >= 0) line[nd.id] = lines[li++]; });
+  T = { line, node: [...gs], lbl: lb, ring: svg.querySelector(".ring"), cls: new Map(), lastCur: -1 };
+}
+const setCls = (el, c) => { if (el && T.cls.get(el) !== c) { T.cls.set(el, c); el.setAttribute("class", c); } };
+function draw(i) {
+  const { nodes, ev } = state.tree, { X, Y } = layout;
+  const seen = new Set([0]), outSet = new Set(); let cur = 0;
+  for (let j = 0; j < i; j++) { const e = ev[j]; if (e.t === "push" || e.t === "enter") { seen.add(e.id); cur = e.id; } if (e.t === "out") outSet.add(e.id); if (e.t === "pop") cur = e.back; if (e.t === "skip") cur = e.id; }
+  const onPath = new Set(); for (let c = cur; c >= 0; c = nodes[c].p) onPath.add(c);
+  nodes.forEach(nd => {
+    if (nd.p >= 0) setCls(T.line[nd.id], onPath.has(nd.id) ? "cur" : seen.has(nd.id) ? "on" : "");
+    setCls(T.node[nd.id], nd.id === cur ? "cur" : outSet.has(nd.id) ? "o" : seen.has(nd.id) ? "v" : "");
+    if (T.lbl[nd.id]) setCls(T.lbl[nd.id], outSet.has(nd.id) ? "lbl show" : "lbl");
+  });
+  T.ring.style.transform = `translate(${X[cur]}px, ${Y[cur]}px)`;
+  if (T.lastCur === -1) { T.ring.style.transition = "none"; T.ring.getBoundingClientRect(); T.ring.style.transition = ""; }
+  // keng daraxtda joriy tugunni ko'rinish maydonida ushlab turish
+  const wrap = $("tree").parentElement;
+  if (wrap.scrollWidth > wrap.clientWidth + 4 && cur !== T.lastCur) {
+    const x = X[cur] * $("tree").getBoundingClientRect().width / layout.W;
+    if (x < wrap.scrollLeft + 60 || x > wrap.scrollLeft + wrap.clientWidth - 60) wrap.scrollTo({ left: x - wrap.clientWidth / 2, behavior: pl && pl.playing ? "smooth" : "auto" });
+  }
+  T.lastCur = cur;
 
-  // Savat, log, natijalar
+  // Savat, log, natijalar (patch: mavjud elementlar saqlanadi, yangisi "kirib keladi")
   const path = nodes[cur].path;
-  $("path").innerHTML = path.length ? path.map((x, j) => `<span class="${j === path.length - 1 ? "hl" : ""}">${esc(x)}</span>`).join("") : `<span class="empty">savat bo'sh</span>`;
+  patch($("path"), path.length ? path.map((x, j) => `<span data-pk="p${j}-${esc(x)}" class="${j === path.length - 1 ? "hl" : ""}">${esc(x)}</span>`).join("") : `<span class="empty">savat bo'sh</span>`);
   const e = ev[i - 1];
   const desc = !e ? "Boshlang'ich holat: savat bo'sh, gen([]) chaqiriladi." :
     e.t === "enter" ? `gen([${nodes[e.id].path.join(", ")}]) chaqirildi — chuqurlik ${nodes[e.id].depth}.` :
@@ -237,19 +267,20 @@ function draw(i) {
     `«${e.x}» o'tkazib yuborildi (allaqachon ishlatilgan yoki qolmagan).`;
   $("evNote").textContent = desc;
   const from = Math.max(0, i - 14);
-  $("log").innerHTML = ev.slice(from, i).map((x, j) => {
+  patch($("log"), ev.slice(from, i).map((x, j) => {
     const nd = nodes[x.id], s = x.t === "enter" ? `→ gen(${nd.path.join("") || "∅"})` : x.t === "out" ? `★ natija ${nd.path.join("")}` : x.t === "push" ? `+ ${nd.label}` : x.t === "pop" ? `− ${nd.label}` : `× ${x.x} o'tkazildi`;
-    return `<li class="${from + j === i - 1 ? "cur" : ""}">${from + j + 1}. ${esc(s)}</li>`;
-  }).join("") || "<li>—</li>";
+    return `<li data-pk="v${from + j}" class="${from + j === i - 1 ? "cur" : ""}">${from + j + 1}. ${esc(s)}</li>`;
+  }).join("") || "<li>—</li>");
   $("log").scrollTop = 1e6;
   const outsNow = nodes.filter(nd => outSet.has(nd.id)).sort((a, b) => a.out - b.out);
-  $("outs").innerHTML = outsNow.map((nd, j) => `<span class="${e && e.t === "out" && e.id === nd.id ? "new" : ""}">${esc(nd.path.join(""))}</span>`).join("") || `<span style="background:transparent;color:var(--muted)">hali yo'q</span>`;
+  patch($("outs"), outsNow.map(nd => `<span data-pk="o${nd.id}" class="${e && e.t === "out" && e.id === nd.id ? "new" : ""}">${esc(nd.path.join(""))}</span>`).join("") || `<span style="background:transparent;color:var(--muted)">hali yo'q</span>`);
   $("outTitle").textContent = `Natijalar · ${outsNow.length} / ${state.tree.outs}`;
   $("kOut").textContent = fmt(outsNow.length);
   const callsNow = ev.slice(0, i).filter(x => x.t === "enter").length, skNow = ev.slice(0, i).filter(x => x.t === "skip").length;
   $("kCalls").textContent = `${fmt(callsNow)} / ${fmt(state.tree.nodes.length)}`;
   $("kSkip").textContent = fmt(skNow);
-  $("code").innerHTML = CODE[codeKey()].map((l, j) => `<span class="ln ${e && e.line === j + 1 ? "on" : ""}">${l}</span>`).join("");
+  // e.line — CODE massividagi 0 dan boshlanuvchi qator indeksi
+  patch($("code"), CODE[codeKey()].map((l, j) => `<span class="ln ${e && e.line === j ? "on" : ""}">${l}</span>`).join(""));
   $("treeTitle").textContent = `Rekursiya daraxti · qadam ${i} / ${ev.length}${state.tree.truncated ? " · daraxt qisqartirildi" : ""}`;
 }
 
@@ -259,7 +290,7 @@ $("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
 $("prevBtn").addEventListener("click", () => pl.prev());
 $("resetBtn").addEventListener("click", () => pl.reset());
 $("endBtn").addEventListener("click", () => { pl.stop(); pl.set(state.tree.ev.length); });
-$("speed").addEventListener("input", () => { if (pl.playing) { pl.stop(); pl.play(); } });
+playerKeys({ play: $("playBtn"), next: $("nextBtn"), prev: $("prevBtn"), reset: $("resetBtn"), end: $("endBtn") });
 
 function build() {
   pl.stop();
@@ -267,7 +298,8 @@ function build() {
   let els = parseEls();
   if (m.rep !== "multi") els = [...new Set(els)];
   if (!els.length) { $("err").textContent = "Kamida bitta element kiriting"; return; }
-  $("err").textContent = m.rep !== "multi" && els.length < parseEls().length ? "Takrorlangan elementlar olib tashlandi (bu masalada elementlar har xil)" : "";
+  $("err").textContent = [rawEls().length > MAXE ? `Faqat dastlabki ${MAXE} ta element olindi` : "",
+    m.rep !== "multi" && els.length < parseEls().length ? "Takrorlangan elementlar olib tashlandi (bu masalada elementlar har xil)" : ""].filter(Boolean).join(". ");
   state.els = els;
   const maxK = m.rep ? 6 : els.length;
   state.k = Math.max(1, Math.min(state.k, maxK, 6));
@@ -275,7 +307,7 @@ function build() {
   $("kField").style.display = m.k ? "" : "none";
   document.querySelectorAll("#modes button").forEach(b => b.classList.toggle("on", b.dataset.m === state.mode));
 
-  state.tree = makeTree(); doLayout();
+  state.tree = makeTree(); doLayout(); renderTree();
   const [F, ftxt] = formula();
   $("kFor").textContent = big(F); $("kForL").textContent = `Formula: ${ftxt}`;
   const k = m.k ? state.k : els.length;

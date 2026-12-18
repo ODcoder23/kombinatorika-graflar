@@ -14,6 +14,7 @@ table.dj td.fin { font-weight: 700; color: var(--accent); }
 table.dj td.imp { color: var(--hl); font-weight: 600; }
 table.dj td.l { text-align: left; }
 table.dj tr.cur td { background: var(--hl-soft); }
+table.dj td { transition: opacity .3s, background-color .3s, color .3s; }
 table.dj tr.fut td { opacity: .3; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -42,6 +43,7 @@ table.dj tr.fut td { opacity: .3; }
     </div>
     <div class="field"><label for="speed">Tezlik</label><input type="range" id="speed" min="60" max="920" value="520" style="width:100%" aria-label="Tezlik"></div>
     <div class="btns"><button class="btn ghost" id="resetBtn">⟲</button><button class="btn ghost" id="prevBtn">←</button><button class="btn ghost" id="nextBtn">→</button><button class="btn acc" id="playBtn">▶ Ishga tushirish</button></div>
+    <div class="keys"><kbd>Probel</kbd> ijro/pauza · <kbd>←</kbd> <kbd>→</kbd> qadam · <kbd>Home</kbd> <kbd>End</kbd></div>
     <p class="note" id="evNote"></p>
   </div>
 
@@ -133,7 +135,7 @@ $("dst").addEventListener("change", e => { state.t = +e.target.value; compute(tr
 $("modeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.m; document.querySelectorAll("#modeSeg button").forEach(x => x.classList.toggle("on", x === b)); ed.clear(); pl.set(pl.i); });
 $("clearBtn").addEventListener("click", () => { state.G = { pos: [], labels: [], edges: [], directed: $("dir").checked }; state.preset = null; compute(); });
 const wIn = () => Math.max(-20, Math.min(99, Math.round(+$("wNum").value || 0)));
-const ed = graphEditor($("graph"), { G: () => state.G, redraw: () => pl.set(pl.i), changed: () => { state.preset = null; compute(); }, mode: () => state.mode, label: i => LET(i), relabel: false, maxN: 16, weight: wIn,
+const ed = graphEditor($("graph"), { G: () => state.G, redraw: () => pl.set(pl.i), changed: () => { state.preset = null; compute(); }, mode: () => state.mode, label: () => freeLet(state.G.labels), relabel: false, maxN: 16, weight: wIn,
   edgeClick: j => { state.G.edges[j].w = wIn(); state.preset = null; compute(); } });
 
 function dijkstra(G, s) {
@@ -153,16 +155,19 @@ function dijkstra(G, s) {
   }
   return { ev, d, par };
 }
+/* Bellman–Ford. n−1 iteratsiyadan keyin ham yaxshilanayotgan tugunlar manfiy siklga tegishli;
+   ulardan yetib boriladigan barcha tugunlarda eng qisqa yo'l yo'q (d = −∞). Qolganlar uchun javob to'g'ri. */
 function bellman(G, s) {
-  const n = G.pos.length, d = new Array(n).fill(INF); if (!n) return { d, neg: false }; d[s] = 0;
+  const n = G.pos.length, d = new Array(n).fill(INF), negInf = new Set(); if (!n) return { d, neg: false, negInf }; d[s] = 0;
   const E = G.directed ? G.edges : G.edges.flatMap(e => [e, { u: e.v, v: e.u, w: e.w }]);
   for (let k = 0; k < n - 1; k++) E.forEach(e => { if (d[e.u] + e.w < d[e.v]) d[e.v] = d[e.u] + e.w; });
-  const neg = E.some(e => d[e.u] + e.w < d[e.v]);
-  return { d, neg };
+  for (let k = 0; k < n; k++) E.forEach(e => { if (d[e.u] < INF && (negInf.has(e.u) || d[e.u] + e.w < d[e.v])) negInf.add(e.v); });
+  negInf.forEach(v => d[v] = -INF);
+  return { d, neg: negInf.size > 0, negInf };
 }
 function bfsHops(G, s, t) { const A = adjList(G), d = G.pos.map(() => -1), par = G.pos.map(() => -1), q = [s]; if (!G.pos.length) return { hops: -1, cost: INF }; d[s] = 0; while (q.length) { const u = q.shift(); A[u].forEach(({ v }) => { if (d[v] < 0) { d[v] = d[u] + 1; par[v] = u; q.push(v); } }); } let cost = 0; if (d[t] >= 0) for (let c = t; par[c] >= 0; c = par[c]) { const p = par[c]; const e = A[p].find(x => x.v === c); cost += e.w; } return { hops: d[t], cost: d[t] >= 0 ? cost : INF }; }
 
-const show = x => x === INF ? "∞" : String(x);
+const show = x => x === INF ? "∞" : x === -INF ? "−∞" : String(x).replace("-", "−");
 function pathTo(par, t, s) { const p = []; for (let c = t; c >= 0; c = par[c]) { p.unshift(c); if (c === s) break; } return p[0] === s ? p : []; }
 
 function compute(keep) {
@@ -173,9 +178,12 @@ function compute(keep) {
   document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.p === state.preset));
   const dj = dijkstra(G, state.s), bf = bellman(G, state.s), bh = bfsHops(G, state.s, state.t);
   state.run = { ...dj, bf, bh };
-  const neg = G.edges.some(e => e.w < 0), same = dj.d.every((x, i) => x === bf.d[i]);
+  const neg = G.edges.some(e => e.w < 0), same = !bf.neg && dj.d.every((x, i) => x === bf.d[i]);
+  const tNeg = bf.negInf.has(state.t), tOk = !tNeg && dj.d[state.t] === bf.d[state.t];
   $("verify").innerHTML = `<span class="chip">Deykstra: d(${G.labels[state.s] || "?"}, ${G.labels[state.t] || "?"}) = ${show(dj.d[state.t])}</span>` +
-    `<span class="chip ${same ? "ok" : "bad"}">Bellman–Ford: ${show(bf.d[state.t])} ${same ? "✓ barcha masofalar mos" : "✗ farq bor!"}</span>` +
+    (bf.neg
+      ? `<span class="chip bad">Bellman–Ford: manfiy sikl! ${tNeg ? `d(${G.labels[state.t]}) = −∞ — eng qisqa yo'l mavjud emas` : `${G.labels[state.t]} ga ta'sir qilmaydi: ${show(bf.d[state.t])} ${tOk ? "✓" : "✗ Deykstra xato"}`}</span>`
+      : `<span class="chip ${same ? "ok" : "bad"}">Bellman–Ford: ${show(bf.d[state.t])} ${same ? "✓ barcha masofalar mos" : "✗ farq bor!"}</span>`) +
     (neg ? `<span class="chip bad">Manfiy vaznli qirra bor — Deykstra kafolati yo'q</span>` : "");
   // jadval sarlavhasi va qatorlari
   const rows = []; let curD = G.pos.map((_, i) => i === state.s ? 0 : INF), fin = new Set();
@@ -193,7 +201,11 @@ function compute(keep) {
     <tr><td>BFS (vaznni e'tiborsiz)</td><td class="mono">${bh.hops >= 0 ? `${bh.hops} qirra, narxi ${bh.cost}` : "—"}</td><td class="mono">O(n + m)</td></tr>
     <tr><td>Deykstra</td><td class="mono">${show(dj.d[state.t])}${path.length ? ` (${path.length - 1} qirra)` : ""}</td><td class="mono">O((n + m) log n)</td></tr>
     <tr><td>Bellman–Ford</td><td class="mono">${show(bf.d[state.t])}${bf.neg ? " · manfiy sikl!" : ""}</td><td class="mono">O(n · m)</td></tr>`;
-  $("cmpNote").innerHTML = neg ? `Manfiy qirra "bulutni aldaydi": tugun bulutga kirgach, keyinroq manfiy qirra orqali arzonroq yo'l topilishi mumkin, lekin Deykstra uni qayta ko'rmaydi. ${same ? "Bu grafda omad: natija baribir to'g'ri." : "Bu grafda xato aniq ko'rinadi — Bellman–Ford to'g'ri javobni beradi."}`
+  const negL = [...bf.negInf].map(v => G.labels[v]).join(", ");
+  $("cmpNote").innerHTML = bf.neg
+    ? `<b>Manfiy sikl bor</b>${G.directed ? "" : " (yo'naltirilmagan grafda har bir manfiy qirra o'zi sikl: u → v → u)"}: uni aylanib narxni cheksiz kamaytirish mumkin, shuning uchun ${negL} tugunlariga eng qisqa yo'l <b>mavjud emas</b> (−∞). ` +
+      `Bellman–Ford buni n-iteratsiyada ham yaxshilanish davom etishidan aniqlaydi; Deykstra esa buni sezmaydi va son qaytaradi.${tNeg ? "" : ` ${G.labels[state.t]} gacha masofa sikldan bog'liq emas: ${show(bf.d[state.t])}.`}`
+    : neg ? `Manfiy qirra "bulutni aldaydi": tugun bulutga kirgach, keyinroq manfiy qirra orqali arzonroq yo'l topilishi mumkin, lekin Deykstra uni qayta ko'rmaydi. ${same ? "Bu grafda omad: natija baribir to'g'ri." : "Bu grafda xato aniq ko'rinadi — Bellman–Ford (manfiy sikl bo'lmagani uchun) to'g'ri javobni beradi."}`
     : `BFS eng kam qirrali yo'lni topadi (${bh.hops >= 0 ? bh.hops : "—"} qirra), lekin uning narxi ${bh.cost === INF ? "—" : bh.cost}; Deykstra ko'proq qirrali bo'lsa ham arzonroq yo'lni topadi: ${show(dj.d[state.t])}.`;
   const reach = dj.d.filter(x => x < INF).length;
   $("table").innerHTML = `<thead><tr><th class="l">Tugun</th><th>d[v]</th><th class="l">π[v]</th><th class="l">Yo'l</th><th>Bulutga kirish tartibi</th></tr></thead><tbody>` +
@@ -208,15 +220,19 @@ function frame(i) {
   let cur = -1, last = null, rel = 0, imp = 0;
   r.ev.slice(0, i).forEach(e => { if (e.t === "pick") { done.add(e.u); cur = e.u; } else { if (!e.skip) rel++; if (e.imp) { d[e.v] = e.nw; par[e.v] = e.u; imp++; } } last = e; });
   const finished = i >= r.ev.length, path = finished ? pathTo(r.par, state.t, state.s) : [];
-  const pathE = new Set(); for (let k = 0; k + 1 < path.length; k++) { const a = path[k], b = path[k + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (!G.directed && e.u === b && e.v === a)); if (j >= 0) pathE.add(j); }
+  // yakuniy yo'l manbadan manzilga qarab birin-ketin chiziladi
+  const pathE = new Map(); for (let k = 0; k + 1 < path.length; k++) { const a = path[k], b = path[k + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (!G.directed && e.u === b && e.v === a)); if (j >= 0) pathE.set(j, { k, rev: G.edges[j].u !== a }); }
   const treeE = new Set(); par.forEach((p, v) => { if (p >= 0 && done.has(v)) { const j = G.edges.findIndex(e => (e.u === p && e.v === v) || (!G.directed && e.u === v && e.v === p)); if (j >= 0) treeE.add(j); } });
+  const relaxJ = last && last.t === "relax" && !finished ? last.j : -1, relaxRev = relaxJ >= 0 && G.edges[relaxJ].u !== last.u;
   drawGraph($("graph"), G, { W, H, weights: true,
-    nodeCls: v => (v === cur && !finished ? "hl" : done.has(v) ? "on" : d[v] < INF ? "soft" : "") + (v === ed.sel ? " sel" : ""),
-    edgeCls: j => (last && last.t === "relax" && last.j === j && !finished) || pathE.has(j) ? "hl" : treeE.has(j) ? "on" : "",
+    nodeCls: v => (v === cur && !finished ? "hl cur" : done.has(v) ? "on" : d[v] < INF ? "soft" : "") + (last && last.t === "relax" && last.imp && last.v === v && !finished ? " bump" : "") + (v === ed.sel ? " sel" : ""),
+    edgeCls: j => j === relaxJ ? "hl" + (relaxRev ? " rev" : "") : pathE.has(j) ? "hl" + (pathE.get(j).rev ? " rev" : "") : treeE.has(j) ? "on" : "",
+    edgeStyle: j => pathE.has(j) && j !== relaxJ ? `animation-delay:${(pathE.get(j).k * .22).toFixed(2)}s;animation-fill-mode:backwards` : "",
     tag: v => show(d[v]), empty: "Bo'sh joyni bosib tugun qo'shing" });
-  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
-  $("kD").textContent = finished ? show(r.d[state.t]) : done.has(state.t) ? show(d[state.t]) : `≤ ${show(d[state.t])}`;
-  $("kDL").textContent = `d(${G.labels[state.s] || "s"}, ${G.labels[state.t] || "t"})${finished || done.has(state.t) ? " — yakuniy" : " — hozircha"}`;
+  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing (Esc — bekor qilish)` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+  const neg = G.edges.some(e => e.w < 0);
+  $("kD").textContent = finished || done.has(state.t) ? show(finished ? r.d[state.t] : d[state.t]) : d[state.t] < INF ? `≤ ${show(d[state.t])}` : "∞";
+  $("kDL").textContent = `d(${G.labels[state.s] || "s"}, ${G.labels[state.t] || "t"})${neg && (finished || done.has(state.t)) ? " — Deykstra (manfiy qirra: kafolatsiz)" : finished || done.has(state.t) ? " — yakuniy" : d[state.t] < INF ? " — hozircha yuqori chegara" : " — hali yetib borilmagan"}`;
   const fp = pathTo(r.par, state.t, state.s);
   $("kPath").textContent = finished && fp.length ? fp.map(x => G.labels[x]).join("→") : "…";
   $("kRel").textContent = `${rel} · ${imp}`;
@@ -228,23 +244,24 @@ function frame(i) {
   if (finished) $("evNote").innerHTML = `Tugadi: bulut ${done.size} ta tugunni qopladi. Ko'k qirralar — eng qisqa yo'llar daraxti, qizil — ${G.labels[state.t]} gacha yo'l.`;
   // ustuvor navbat
   const pq = G.pos.map((_, v) => v).filter(v => !done.has(v) && d[v] < INF).sort((a, b) => d[a] - d[b]);
-  $("pq").innerHTML = pq.length ? pq.map((v, k) => `<span class="${k === 0 ? "hl" : ""}">${esc(G.labels[v])}: ${d[v]}</span>`).join("") : `<span class="empty">bo'sh</span>`;
+  patch($("pq"), pq.length ? pq.map((v, k) => `<span data-pk="q${v}" class="${k === 0 ? "hl" : ""}">${esc(G.labels[v])}: ${show(d[v])}</span>`).join("") : `<span class="empty">bo'sh</span>`);
   // Deykstra jadvali
   const rows = state.rows;
-  $("dj").innerHTML = `<tr><th>Qadam</th><th>Bulutga</th>${G.labels.map(l => `<th>${esc(l)}</th>`).join("")}<th class="l">Bulut</th></tr>` +
+  patch($("dj"), `<tr><th>Qadam</th><th>Bulutga</th>${G.labels.map(l => `<th>${esc(l)}</th>`).join("")}<th class="l">Bulut</th></tr>` +
     rows.map((rw, k) => {
       const active = rw.evIdx <= i, isCur = active && (k === rows.length - 1 || rows[k + 1].evIdx > i);
       const prevFin = k > 0 ? rows[k - 1].fin : new Set();
       return `<tr class="${isCur ? "cur" : active ? "" : "fut"}"><td>${k}</td><td>${rw.pick === null ? "—" : esc(G.labels[rw.pick])}</td>` +
         G.pos.map((_, v) => prevFin.has(v) ? "<td></td>" : `<td class="${v === rw.pick ? "fin" : rw.imp.has(v) ? "imp" : ""}">${show(rw.vals ? rw.vals[v] : INF)}</td>`).join("") +
         `<td class="l">{${[...rw.fin].map(v => G.labels[v]).join(", ")}}</td></tr>`;
-    }).join("") + `<tr><td>π[v]</td><td></td>${G.pos.map((_, v) => `<td>${r.par[v] >= 0 ? esc(G.labels[r.par[v]]) : "—"}</td>`).join("")}<td></td></tr>`;
+    }).join("") + `<tr><td>π[v]</td><td></td>${G.pos.map((_, v) => `<td>${r.par[v] >= 0 ? esc(G.labels[r.par[v]]) : "—"}</td>`).join("")}<td></td></tr>`);
 }
 const pl = player({ count: () => state.run ? state.run.ev.length : 0, step: frame, speed: () => 980 - +$("speed").value, onState: p => $("playBtn").textContent = p ? "⏸ Pauza" : "▶ Ishga tushirish" });
 $("playBtn").addEventListener("click", () => pl.play());
 $("nextBtn").addEventListener("click", () => { pl.stop(); pl.next(); });
 $("prevBtn").addEventListener("click", () => pl.prev());
 $("resetBtn").addEventListener("click", () => pl.reset());
+playerKeys({ play: $("playBtn"), next: $("nextBtn"), prev: $("prevBtn"), reset: $("resetBtn"), end: { click: () => { pl.stop(); pl.set(state.run ? state.run.ev.length : 0); } } });
 
 load("Ma'ruza misoli");
 }

@@ -9,7 +9,10 @@
 :root { --accent: light-dark(#a0522d, #f0a070); --accent-soft: light-dark(#f6e5da, #3d2a1f); --bar: light-dark(#e4bfa6, #6d4630); --hl: light-dark(#2a6f97, #74b9e0); --hl-soft: light-dark(#dcebf4, #1e3444); }
 .spiral { width: 100%; height: auto; display: block; }
 .spiral rect { fill: var(--accent-soft); stroke: var(--panel); stroke-width: 1.5; }
-.spiral path { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.spiral path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 1; animation: draw .45s linear backwards; }
+.spiral .sq { animation: pop-in .4s ease-out backwards; transform-box: fill-box; transform-origin: center; }
+svg.chart .ln.anim { stroke-dasharray: 1; animation: draw 1.1s cubic-bezier(.4,0,.2,1); }
+svg.chart circle { transition: cy .45s cubic-bezier(.3,.7,.3,1), r .25s; }
 .spiral text { font: 600 11px var(--f-mono); fill: var(--accent); text-anchor: middle; dominant-baseline: central; }
 .ck { color: var(--ok); font-weight: 600; }
 .bad { color: var(--hl); font-weight: 600; }
@@ -114,10 +117,17 @@ function seq(N) { const { p, q, a0, a1 } = P(); const a = [BigInt(a0), BigInt(a1
 function closed() {
   const { p, q, a0, a1 } = P(), D = p * p + 4 * q;
   if (D > 0) { const r1 = (p + Math.sqrt(D)) / 2, r2 = (p - Math.sqrt(D)) / 2, A = (a1 - a0 * r2) / (r1 - r2), B = a0 - A; return { kind: "two", D, r1, r2, A, B, f: n => A * r1 ** n + B * r2 ** n }; }
-  if (D === 0) { const r = p / 2, A = a0, B = r ? a1 / r - a0 : 0; return { kind: "one", D, r1: r, r2: r, A, B, f: n => (A + B * n) * r ** n }; }
+  if (D === 0 && p === 0) return { kind: "zero", D, r1: 0, r2: 0, A: a0, B: 0, f: n => n === 0 ? a0 : n === 1 ? a1 : 0 }; // p = q = 0
+  if (D === 0) { const r = p / 2, A = a0, B = a1 / r - a0; return { kind: "one", D, r1: r, r2: r, A, B, f: n => (A + B * n) * r ** n }; }
   return { kind: "complex", D, r1: NaN, f: () => NaN };
 }
 const num = v => isFinite(v) ? (Math.abs(v) >= 1e15 ? v.toExponential(6).replace("e+", "·10^") : +v.toPrecision(15) + "") : "∞";
+/* Binet qiymatining aniq butun songa nisbatan xatosi — BigInt'da (Number(aₙ) 2⁵³ dan keyin yaxlitlanadi va 0 ko'rsatib yuborardi) */
+const errB = (v, exact) => { if (!isFinite(v)) return null; const d = BigInt(Math.round(v)) - exact; return d < 0n ? -d : d; };
+/* aₙ/aₙ₋₁ − r₁ ni ayirmasiz hisoblash: aₙ − r₁aₙ₋₁ = B·r₂ⁿ⁻¹(r₂ − r₁) (karrali ildizda B·rⁿ) */
+const ratioGap = (cl, a, n) => { if (n < 1 || a[n - 1] === 0n) return NaN; const an1 = Number(a[n - 1]);
+  return cl.kind === "two" ? Math.abs(cl.B * cl.r2 ** (n - 1) * (cl.r2 - cl.r1) / an1) : cl.kind === "one" ? Math.abs(cl.B * cl.r1 ** n / an1) : NaN; };
+const ratioOf = (a, i) => a[i - 1] !== 0n ? Number(a[i] * 10n ** 15n / a[i - 1]) / 1e15 : NaN;
 
 $("presets").innerHTML = PRE.map((r, i) => `<button data-i="${i}">${r[0]}</button>`).join("");
 $("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const r = PRE[+b.dataset.i]; ["p", "q", "a0", "a1"].forEach((id, j) => $(id).value = r[j + 1]); render(); });
@@ -129,8 +139,8 @@ let ratios = [];
 function drawChart(a, cl) {
   const M = Math.max(20, Math.min(state.n, 120)), W = 760, H = 270, L = 56, R = 14, T = 14, B = 34, cw = W - L - R, ch = H - T - B;
   ratios = [];
-  for (let i = 1; i <= M; i++) { const r = a[i - 1] !== 0n ? Number(a[i] * 1000000n / a[i - 1]) / 1e6 : NaN; ratios.push(r); }
-  const fin = ratios.filter(isFinite), target = cl.kind !== "complex" ? cl.r1 : null;
+  for (let i = 1; i <= M; i++) ratios.push(ratioOf(a, i));
+  const fin = ratios.filter(isFinite), target = cl.kind === "two" || cl.kind === "one" ? cl.r1 : null;
   let lo = Math.min(...fin, target ?? Infinity), hi = Math.max(...fin, target ?? -Infinity);
   if (!fin.length) { lo = 0; hi = 1; }
   const clip = target !== null ? Math.max(Math.abs(target) * 1.6, .5) : 10;
@@ -144,20 +154,23 @@ function drawChart(a, cl) {
   for (let i = step; i <= M; i += step) g += `<text x="${x(i)}" y="${H - B + 16}" text-anchor="middle">${i}</text>`;
   if (target !== null) g += `<line class="dash" x1="${L}" x2="${W - R}" y1="${y(target)}" y2="${y(target)}"/><text x="${W - R - 4}" y="${y(target) - 6}" text-anchor="end">r₁ = ${target.toFixed(6)}</text>`;
   let d = ""; ratios.forEach((r, j) => { if (isFinite(r)) d += `${d ? "L" : "M"}${x(j + 1).toFixed(1)},${y(r).toFixed(1)}`; });
-  g += `<path class="ln" d="${d}"/>`;
-  ratios.forEach((r, j) => { if (isFinite(r)) g += `<circle cx="${x(j + 1)}" cy="${y(r)}" r="${j + 1 === state.n ? 6 : 2.5}" style="fill:${j + 1 === state.n ? "var(--hl)" : "var(--accent)"}" data-i="${j}"/>`; });
+  // parametrlar o'zgarganda chiziq qaytadan chiziladi; n o'zgarganda faqat belgilangan nuqta siljiydi
+  const { p, q, a0, a1 } = P();
+  g += `<path data-pk="ln${p},${q},${a0},${a1},${M}" class="ln anim" pathLength="1" d="${d}"/>`;
+  ratios.forEach((r, j) => { if (isFinite(r)) g += `<circle data-pk="pt${j}" cx="${x(j + 1)}" cy="${y(r)}" r="${j + 1 === state.n ? 6 : 2.5}" style="fill:${j + 1 === state.n ? "var(--hl)" : "var(--accent)"}" data-i="${j}"/>`; });
   g += `<line class="ax" x1="${L}" x2="${W - R}" y1="${T + ch}" y2="${T + ch}"/><text x="${L + cw / 2}" y="${H - 2}" text-anchor="middle">n</text>`;
   g += `<rect x="${L}" y="${T}" width="${cw}" height="${ch}" fill="transparent" id="hit"/>`;
-  $("chart").setAttribute("viewBox", `0 0 ${W} ${H}`); $("chart").innerHTML = g;
+  $("chart").setAttribute("viewBox", `0 0 ${W} ${H}`); patch($("chart"), g);
   const tt = tipper($("cWrap"), $("tip"));
   $("chart").onmousemove = e => {
     const r = $("chart").getBoundingClientRect(), i = Math.round(((e.clientX - r.left) / r.width * W - L) / cw * (M - 1)) + 1;
     if (i < 1 || i > M) return tt.hide();
-    tt.show(e, `n=${i}: a${sub(i)}/a${sub(i - 1)} = ${isFinite(ratios[i - 1]) ? ratios[i - 1].toFixed(8) : "—"}${target !== null && isFinite(ratios[i - 1]) ? ` · farq ${Math.abs(ratios[i - 1] - target).toExponential(2)}` : ""}`);
+    const gap = ratioGap(cl, a, i);
+    tt.show(e, `n=${i}: a${sub(i)}/a${sub(i - 1)} = ${isFinite(ratios[i - 1]) ? ratios[i - 1].toFixed(10) : "—"}${target !== null && isFinite(gap) ? ` · r₁ dan farqi ${gap.toExponential(2)}` : ""}`);
   };
   $("chart").onmouseleave = tt.hide;
   $("chart").onclick = e => { const r = $("chart").getBoundingClientRect(), i = Math.round(((e.clientX - r.left) / r.width * W - L) / cw * (M - 1)) + 1; if (i >= 1 && i <= M) { state.n = i; render(); } };
-  $("chartTitle").textContent = `Qo'shni hadlar nisbati · n = 1…${M}`;
+  $("chartTitle").textContent = `Qo'shni hadlar nisbati · n = 1…${M}${state.n > M ? ` (tanlangan n = ${state.n} grafikdan tashqarida)` : ""}`;
 }
 
 function drawSpiral() {
@@ -175,15 +188,15 @@ function drawSpiral() {
   });
   // to'rtburchak o'lchami: x..x+w, y..y+h — ekranga sig'diramiz
   const sc = Math.min(500 / w, 310 / h), ox = (520 - w * sc) / 2 - x * sc, oy = (330 - h * sc) / 2 - y * sc;
-  sq.forEach(([sx, sy, f, d]) => {
+  // kvadratlar navbat bilan paydo bo'ladi, chorak yoylar esa ketma-ket chiziladi
+  sq.forEach(([sx, sy, f, d], i) => {
     const X = ox + sx * sc, Y = oy + sy * sc, S = f * sc;
-    g += `<rect x="${X}" y="${Y}" width="${S}" height="${S}" rx="2"/>`;
-    if (S > 18) g += `<text x="${X + S / 2}" y="${Y + S / 2}">${f}</text>`;
+    g += `<g class="sq" style="animation-delay:${(i * .3).toFixed(2)}s"><rect x="${X}" y="${Y}" width="${S}" height="${S}" rx="2"/>${S > 18 ? `<text x="${X + S / 2}" y="${Y + S / 2}">${f}</text>` : ""}</g>`;
     // chorak aylana: d=1 o'ng, 2 past, 3 chap, 0 yuqori — boshlanish va tugash burchaklari
     const [x1, y1, x2, y2] = d === 1 ? [X, Y, X + S, Y + S] : d === 2 ? [X + S, Y, X, Y + S] : d === 3 ? [X + S, Y + S, X, Y] : [X, Y + S, X + S, Y];
-    path += `M${x1},${y1} A${S},${S} 0 0 1 ${x2},${y2} `;
+    path += `<path pathLength="1" style="animation-delay:${(i * .3 + .2).toFixed(2)}s" d="M${x1},${y1} A${S},${S} 0 0 1 ${x2},${y2}"/>`;
   });
-  $("spiral").innerHTML = g + `<path d="${path}"/>`;
+  $("spiral").innerHTML = g + path;
 }
 
 function render(sync = true) {
@@ -194,7 +207,7 @@ function render(sync = true) {
   const a = seq(Math.max(n, 130)), cl = closed(), an = a[n];
   $("rec").innerHTML = `a<sub>n</sub> = ${p}·a<sub>n−1</sub> ${q < 0 ? "−" : "+"} ${Math.abs(q)}·a<sub>n−2</sub>, a₀ = ${a0}, a₁ = ${a1}: <b>${a.slice(0, 10).map(String).join(", ")}, …</b>`;
   $("kA").textContent = big(an, 18); $("kAL").textContent = `a${sub(n)} (aniq, BigInt)`;
-  const bv = cl.f(n), exact = Number(an), err = Math.abs(bv - exact);
+  const bv = cl.f(n), err = errB(bv, an);
   $("kBin").textContent = cl.kind === "complex" ? "kompleks" : Math.abs(bv) < 1e15 ? fmt(Math.round(bv)) : num(bv);
   const rt = n >= 1 && a[n - 1] !== 0n ? Number(an * 10n ** 12n / a[n - 1]) / 1e12 : NaN;
   $("kRatio").textContent = isFinite(rt) ? rt.toFixed(9) : "—"; $("kRatioL").textContent = `a${sub(n)} / a${sub(n - 1)} → r₁`;
@@ -203,16 +216,19 @@ function render(sync = true) {
   if (cl.kind !== "complex") for (let i = 0; i <= 130; i++) { const v = cl.f(i); if (!isFinite(v) || BigInt(Math.round(v)) !== a[i]) { firstFail = i; break; } }
   $("verify").innerHTML = `<span class="chip">DP: a${sub(n)} = ${big(an)}</span>` +
     (cl.kind === "complex" ? `<span class="chip bad">Ildizlar kompleks: Binet trigonometrik ko'rinishda</span>` :
-      `<span class="chip ${firstFail === -1 || n < firstFail ? "ok" : "bad"}">Binet ${n < firstFail || firstFail === -1 ? "aniq mos ✓" : `xato: ${num(err)} farq`}</span>`) +
+      `<span class="chip ${err === 0n ? "ok" : "bad"}">Binet ${err === 0n ? "aniq mos ✓" : `xato: ${err === null ? "∞" : big(err)} farq`}</span>`) +
     (firstFail > 0 ? `<span class="chip">float aniqligi n = ${firstFail} da tugaydi</span>` : "");
 
   drawChart(a, cl);
 
   // Hosil qiluvchi funksiya
   const c1 = a1 - p * a0;
-  const numer = `${a0 ? a0 : ""}${c1 ? (a0 ? (c1 < 0 ? " − " : " + ") : (c1 < 0 ? "−" : "")) + (Math.abs(c1) === 1 ? "" : Math.abs(c1)) + "x" : ""}` || "0";
-  const den = `1${sgn(-p).replace(/(\d+)$/, m => m === "1" ? "" : m)}x${sgn(-q).replace(/(\d+)$/, m => m === "1" ? "" : m)}x²`.replace("+ 0x", "").replace("− 0x", "");
-  $("gf").innerHTML = `G(x) = Σ a<sub>n</sub>xⁿ = <span class="frac"><span>${numer}</span><span>${den}</span></span>`;
+  const numer = (a0 ? (a0 < 0 ? "−" : "") + Math.abs(a0) : "") + (c1 ? (a0 ? term(c1, "x") : (c1 < 0 ? "−" : "") + (Math.abs(c1) === 1 ? "" : Math.abs(c1)) + "x") : "") || "0";
+  // c·v hadi: 0 bo'lsa tushiriladi, ±1 bo'lsa koeffitsient yozilmaydi (q = 0 da "1 − 2x ²" chiqib qolardi)
+  const term = (c, v) => !c ? "" : `${c < 0 ? " − " : " + "}${Math.abs(c) === 1 ? "" : Math.abs(c)}${v}`;
+  const den = "1" + term(-p, "x") + term(-q, "x²");
+  // maxraj 1 bo'lsa (p = q = 0) kasr emas, ko'phad yoziladi
+  $("gf").innerHTML = `G(x) = Σ a<sub>n</sub>xⁿ = ` + (den === "1" ? numer : `<span class="frac"><span>${numer}</span><span>${den}</span></span>`);
   // uzun bo'lish: G·(1 − p x − q x²) = a0 + c1 x  →  g_n = p g_{n-1} + q g_{n-2} (n ≥ 2)
   let rows = `<tr><th>n</th><th>xⁿ koeffitsienti (kasrni yoyish)</th><th style="text-align:right">aₙ (rekursiya)</th></tr>`;
   const g = [a0, c1 + p * a0];
@@ -227,12 +243,18 @@ function render(sync = true) {
     $("binet").innerHTML = `a<sub>n</sub> = A·r₁ⁿ + B·r₂ⁿ,  r₁,₂ = <span class="frac"><span>${p} ± √${cl.D}</span><span>2</span></span>`;
     $("roots").innerHTML = `<dt>r₁</dt><dd>${cl.r1.toFixed(12)}</dd><dt>r₂</dt><dd>${cl.r2.toFixed(12)}</dd><dt>A</dt><dd>${cl.A.toFixed(12)}</dd><dt>B</dt><dd>${cl.B.toFixed(12)}</dd>
       <dt>a${sub(n)} ≈</dt><dd>${num(bv)}</dd><dt>|B·r₂ⁿ|</dt><dd>${Math.abs(cl.B * cl.r2 ** n).toExponential(3)}</dd>`;
-    $("binNote").innerHTML = `Sodda kasrlarga ajratish: G(x) = A/(1 − r₁x) + B/(1 − r₂x), har bir kasr geometrik qator. ${Math.abs(cl.r2) < 1 ? `|r₂| < 1 bo'lgani uchun ikkinchi had tez yo'qoladi va <b>a<sub>n</sub> = round(A·r₁ⁿ)</b>.` : ""}
+    // round(A·r₁ⁿ) = aₙ ⇔ |B·r₂ⁿ| < 1/2; |r₂| < 1 da bu qandaydir n₀ dan boshlab bajariladi (Lukasda n₀ = 2)
+    let n0 = -1; if (Math.abs(cl.r2) < 1) { n0 = 0; while (Math.abs(cl.B * cl.r2 ** n0) >= .5) n0++; }
+    $("binNote").innerHTML = `Sodda kasrlarga ajratish: G(x) = A/(1 − r₁x) + B/(1 − r₂x), har bir kasr geometrik qator. ${n0 >= 0 ? `|r₂| < 1 bo'lgani uchun ikkinchi had tez yo'qoladi: |B·r₂ⁿ| < ½ bo'lgan joydan, ya'ni <b>n ≥ ${n0}</b> da <b>a<sub>n</sub> = round(A·r₁ⁿ)</b>${n0 > 0 ? ` (n < ${n0} da bu qoida ishlamaydi: round(A·r₁⁰) = ${Math.round(cl.A)}, a₀ = ${a0})` : ""}.` : ""}
       Lekin double turida 15–16 ta aniq raqam bor: ${firstFail > 0 ? `n = ${firstFail} dan boshlab Binet natijasi aniq butun sondan farq qiladi.` : "tanlangan oraliqda xatolik yo'q."}`;
   } else if (cl.kind === "one") {
     $("binet").innerHTML = `a<sub>n</sub> = (A + B·n)·rⁿ,  r = ${cl.r1}`;
     $("roots").innerHTML = `<dt>Karrali ildiz r</dt><dd>${cl.r1}</dd><dt>A</dt><dd>${cl.A}</dd><dt>B</dt><dd>${cl.B.toFixed(6)}</dd><dt>a${sub(n)} ≈</dt><dd>${num(bv)}</dd>`;
     $("binNote").innerHTML = `Diskriminant 0: maxraj (1 − rx)² ko'rinishida, shuning uchun yoyilmada n·rⁿ hadi paydo bo'ladi.`;
+  } else if (cl.kind === "zero") {
+    $("binet").innerHTML = `p = q = 0: a<sub>n</sub> = 0 (n ≥ 2)`;
+    $("roots").innerHTML = `<dt>Ildiz</dt><dd>0 (karrali)</dd>`;
+    $("binNote").innerHTML = `Xarakteristik tenglama t² = 0: ketma-ketlik ikkinchi haddan keyin nolga aylanadi, G(x) = a₀ + a₁x — ko'phad.`;
   } else {
     $("binet").innerHTML = `t² − ${p}t − (${q}) = 0: D = ${cl.D} < 0`;
     $("roots").innerHTML = `<dt>Ildizlar</dt><dd>kompleks qo'shma</dd>`;
@@ -250,17 +272,20 @@ function render(sync = true) {
     <tr><td>Sodda rekursiya f(n−1)+f(n−2)</td><td class="mono">O(φⁿ)</td><td class="n">${big(calls)} chaqiruv</td></tr>
     <tr><td>Dinamik dasturlash (sikl)</td><td class="mono">O(n)</td><td class="n">${n} qadam · ${tDP.toFixed(2)} ms</td></tr>
     <tr><td>Matritsani tez darajaga ko'tarish</td><td class="mono">O(log n)</td><td class="n">${mults} ko'paytma · ${tM.toFixed(2)} ms</td></tr>
-    <tr><td>Binet formulasi</td><td class="mono">O(1)*</td><td class="n">${cl.kind === "complex" ? "—" : n < firstFail || firstFail === -1 ? "aniq" : "taxminiy"}</td></tr>`;
+    <tr><td>Binet formulasi</td><td class="mono">O(1)*</td><td class="n">${cl.kind === "complex" ? "—" : err === 0n ? "aniq" : "taxminiy"}</td></tr>`;
   $("algoNote").innerHTML = `* Binet O(1) faqat suzuvchi nuqtali sonlarda; katta n uchun aniq javob kerak bo'lsa, matritsa usuli eng tezi. ` +
     `Sodda rekursiya bir xil qiymatlarni qayta-qayta hisoblaydi: n = ${n} da ${big(calls)} ta chaqiruv — bu ham Fibonachchi soni (2F${sub(n + 1)} − 1).`;
 
   // Jadval
   let t = `<thead><tr><th>n</th><th>aₙ (aniq)</th><th>Binet (double)</th><th>Xato</th><th>aₙ/aₙ₋₁</th><th>Xonalar</th></tr></thead><tbody>`;
   const upto = Math.max(n, 40);
-  for (let i = 0; i <= Math.min(upto, 400); i++) {
-    const ai = a[i] !== undefined ? a[i] : seq(i)[i], v = cl.f(i), ok = cl.kind !== "complex" && isFinite(v) && BigInt(Math.round(v)) === ai;
-    const rr = i && a[i - 1] && a[i - 1] !== 0n ? (Number(ai * 10n ** 10n / a[i - 1]) / 1e10).toFixed(10) : "—";
-    t += `<tr data-i="${i}" class="${i === n ? "sel" : ""}"><td>${i}</td><td>${big(ai, 24)}</td><td>${cl.kind === "complex" ? "—" : num(v)}</td><td>${cl.kind === "complex" ? "—" : ok ? '<span class="ck">0</span>' : `<span class="bad">${isFinite(v) ? Math.abs(v - Number(ai)).toExponential(2) : "∞"}</span>`}</td><td>${rr}</td><td>${(ai < 0n ? -ai : ai).toString().length}</td></tr>`;
+  // 0…400 qatorlar; tanlangan n undan katta bo'lsa, u alohida oxirgi qatorda
+  const idx = Array.from({ length: Math.min(upto, 400) + 1 }, (_, i) => i); if (n > 400) idx.push(-1, n);
+  for (const i of idx) {
+    if (i < 0) { t += `<tr><td colspan="6" style="text-align:center;color:var(--muted)">…</td></tr>`; continue; }
+    const ai = a[i], v = cl.f(i), e = cl.kind === "complex" ? null : errB(v, ai);
+    const rr = i && a[i - 1] !== 0n ? (Number(ai * 10n ** 10n / a[i - 1]) / 1e10).toFixed(10) : "—";
+    t += `<tr data-i="${i}" class="${i === n ? "sel" : ""}"><td>${i}</td><td>${big(ai, 24)}</td><td>${cl.kind === "complex" ? "—" : num(v)}</td><td>${cl.kind === "complex" ? "—" : e === 0n ? '<span class="ck">0</span>' : `<span class="bad">${e === null ? "∞" : big(e)}</span>`}</td><td>${rr}</td><td>${(ai < 0n ? -ai : ai).toString().length}</td></tr>`;
   }
   $("table").innerHTML = t + "</tbody>";
 }

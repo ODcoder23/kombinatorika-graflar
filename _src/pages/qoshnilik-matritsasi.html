@@ -141,9 +141,23 @@ const ed = graphEditor($("graph"), { G: () => state.G, redraw, changed: () => { 
 function adjM(G) { const n = G.pos.length, A = Array.from({ length: n }, () => new Array(n).fill(0n)); G.edges.forEach(e => { A[e.u][e.v] += 1n; if (!G.directed && e.u !== e.v) A[e.v][e.u] += 1n; }); return A; }
 const mul = (X, Y) => X.map((r, i) => Y[0] ? Y[0].map((_, j) => r.reduce((s, x, t) => s + x * Y[t][j], 0n)) : []);
 function power(A, k) { let R = A; for (let t = 1; t < k; t++) R = mul(R, A); return R; }
+/* k qadamli marshrutlarni sanab chiqish. R[r][u] — u dan j ga aynan r qadamda yetib bo'ladimi.
+   Shu jadval bilan kesilgani uchun har bir ochilgan shox kamida bitta marshrutga olib boradi:
+   ish hajmi ≈ limit · k · deg, aks holda deg^k gacha o'sib sahifani qotirib qo'yardi. */
 function walksList(G, i, j, k, limit) {
-  const Adj = adjList(G), out = [];
-  (function rec(u, path) { if (out.length >= limit) return; if (path.length === k + 1) { if (u === j) out.push(path.slice()); return; } for (const { v } of Adj[u]) { path.push(v); rec(v, path); path.pop(); } })(i, [i]);
+  const n = G.pos.length, Adj = adjList(G), out = [];
+  const R = [Array.from({ length: n }, (_, u) => u === j)];
+  for (let r = 1; r <= k; r++) R.push(Array.from({ length: n }, (_, u) => Adj[u].some(({ v }) => R[r - 1][v])));
+  if (!R[k][i]) return out;
+  (function rec(u, path) {
+    const left = k + 1 - path.length;
+    if (left === 0) { out.push(path.slice()); return; }
+    for (const { v } of Adj[u]) {
+      if (!R[left - 1][v]) continue;
+      path.push(v); rec(v, path); path.pop();
+      if (out.length >= limit) return;
+    }
+  })(i, [i]);
   return out;
 }
 function charPoly(A) { // Faddeev–LeVerrier: c[0]=1, M_k = A·M_{k-1} + c_{n-k+1} I, c_{n-k} = −tr(A·M_k)/k
@@ -158,12 +172,21 @@ function charPoly(A) { // Faddeev–LeVerrier: c[0]=1, M_k = A·M_{k-1} + c_{n-k
 }
 
 let walks = [];
-function redraw() {
-  const G = state.G, w = walks[state.walk];
-  const onE = new Set(), seq = w || [];
-  for (let t = 0; t + 1 < seq.length; t++) { const a = seq[t], b = seq[t + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (!G.directed && e.u === b && e.v === a)); if (j >= 0) onE.add(j); }
-  drawGraph($("graph"), G, { W, H, nodeCls: i => (i === state.i ? "on" : i === state.j ? "hl" : "") + (i === ed.sel ? " sel" : ""), edgeCls: j => onE.has(j) ? "hl" : "", empty: "Bo'sh joyni bosib tugun qo'shing" });
-  $("gInfo").textContent = ed.sel >= 0 ? `${G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+function redraw(o = {}) {
+  // qayta tanlanganda animatsiya boshidan boshlanishi uchun avval belgilarsiz chizib, uslubni yangilaymiz
+  if (o.replay) { paint(null); $("graph").getBoundingClientRect(); }
+  paint(walks[state.walk]);
+  $("gInfo").textContent = ed.sel >= 0 ? `${state.G.labels[ed.sel]} tanlandi — ikkinchi tugunni bosing (Esc — bekor qilish)` : state.mode === "del" ? "Tugun yoki qirrani bosib o'chiring" : "";
+}
+function paint(w) {
+  const G = state.G;
+  // marshrut qirralari yurish tartibida birin-ketin chiziladi (birinchi o'tish bo'yicha kechikish va yo'nalish)
+  const onE = new Map(), seq = w || [];
+  for (let t = 0; t + 1 < seq.length; t++) { const a = seq[t], b = seq[t + 1]; const j = G.edges.findIndex(e => (e.u === a && e.v === b) || (!G.directed && e.u === b && e.v === a)); if (j >= 0 && !onE.has(j)) onE.set(j, { t, rev: G.edges[j].u !== a }); }
+  const step = Math.min(.45, 2.4 / Math.max(1, seq.length));
+  drawGraph($("graph"), G, { W, H, nodeCls: i => (i === state.i ? "on" : i === state.j ? "hl" : "") + (i === ed.sel ? " sel" : ""),
+    edgeCls: j => onE.has(j) ? "hl" + (onE.get(j).rev ? " rev" : "") : "", edgeStyle: j => onE.has(j) ? `animation-delay:${(onE.get(j).t * step).toFixed(2)}s;animation-fill-mode:backwards` : "",
+    empty: "Bo'sh joyni bosib tugun qo'shing" });
 }
 
 function render(sync = true) {
@@ -229,10 +252,15 @@ function render(sync = true) {
     <tr><td>k qadamli marshrutlar</td><td class="mono">Aᵏ, O(n³ log k)</td><td class="mono">DFS, eksponensial</td></tr>`;
   $("stats").innerHTML = `<dt>Zichlik</dt><dd>${n > 1 ? (m / (G.directed ? n * (n - 1) : n * (n - 1) / 2)).toFixed(3) : "—"}</dd>
     <dt>Matritsadagi nollar</dt><dd>${n ? A.flat().filter(x => x === 0n).length : 0} / ${n * n}</dd>
-    <dt>Simmetrikmi (A = Aᵀ)</dt><dd>${A.every((r, a) => r.every((x, b) => x === A[b][a])) ? "ha — yo'naltirilmagan" : "yo'q — digraf"}</dd>
+    <dt>Simmetrikmi (A = Aᵀ)</dt><dd>${A.every((r, a) => r.every((x, b) => x === A[b][a])) ? (G.directed ? "ha — har bir yoyning teskarisi ham bor" : "ha — yo'naltirilmagan graf") : "yo'q — kamida bitta yoyning teskarisi yo'q"}</dd>
     <dt>Σ (A²)ᵢᵢ</dt><dd>${n ? power(A, 2).reduce((s, r, t) => s + r[t], 0n) : 0}${G.directed ? "" : ` = 2|E| = ${2 * m}`}</dd>`;
 }
-$("walks").addEventListener("click", e => { const s = e.target.closest("[data-w]"); if (!s) return; state.walk = state.walk === +s.dataset.w ? -1 : +s.dataset.w; document.querySelectorAll("#walks span").forEach(x => x.classList.toggle("on", +x.dataset.w === state.walk)); redraw(); });
+$("walks").addEventListener("click", e => {
+  const s = e.target.closest("[data-w]"); if (!s) return;
+  state.walk = state.walk === +s.dataset.w ? -1 : +s.dataset.w;
+  document.querySelectorAll("#walks span").forEach(x => x.classList.toggle("on", +x.dataset.w === state.walk));
+  if (state.walk >= 0) redraw({ replay: true }); else redraw();
+});
 $("matK").addEventListener("click", e => { const td = e.target.closest("td[data-a]"); if (!td) return; state.i = +td.dataset.a; state.j = +td.dataset.b; state.walk = -1; render(); });
 $("matA").addEventListener("click", e => { const td = e.target.closest("td[data-a]"); if (!td) return; state.i = +td.dataset.a; state.j = +td.dataset.b; state.walk = -1; render(); });
 

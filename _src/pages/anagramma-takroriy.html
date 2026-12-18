@@ -12,7 +12,11 @@
 .freq span b { font-weight: 600; }
 .tiles { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin: 6px 0; }
 .tiles span { width: 38px; height: 44px; border-radius: 6px; display: grid; place-items: center; font: 600 20px var(--f-mono); background: var(--panel); border: 1px solid var(--line); box-shadow: inset 0 -3px 0 var(--grid); }
+.tiles span { transition: background-color .3s, border-color .3s, color .3s; }
 .tiles span.ch { background: var(--hl-soft); border-color: var(--hl); color: var(--hl); }
+.tiles span.f0 { animation: flip0 .38s cubic-bezier(.3,.7,.3,1); } .tiles span.f1 { animation: flip1 .38s cubic-bezier(.3,.7,.3,1); }
+@keyframes flip0 { from { transform: rotateX(90deg) scale(.9); } } @keyframes flip1 { from { transform: rotateX(90deg) scale(.9); } }
+.sb span { display: inline-block; animation: pop-in .3s ease-out backwards; }
 .sb { font: 600 24px var(--f-mono); letter-spacing: 2px; text-align: center; padding: 12px; background: var(--bg); border-radius: 8px; overflow-wrap: anywhere; }
 .sb .s { color: var(--hl); } .sb .b { color: var(--accent); }
 .sbl { display: flex; gap: 0; justify-content: center; flex-wrap: wrap; font: 12px var(--f-mono); color: var(--muted); margin-top: 6px; }
@@ -39,6 +43,7 @@
       <label for="word">So'z (16 harfgacha)</label>
       <input type="text" id="word" class="mono" value="SUCCESS" maxlength="16" style="font-size:22px;text-transform:uppercase">
       <div class="presets" id="presets" style="margin-top:8px"></div>
+      <label class="hint" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="uzDig" style="width:16px;height:16px"> sh, ch, ng — bitta harf (o'zbek alifbosi). Oʻ, Gʻ doim bitta harf.</label>
       <div class="freq" id="freq"></div>
       <div class="err" id="err"></div>
     </div>
@@ -129,11 +134,25 @@
 <script>
 /*LIB*/
 {
-const WORDS = ["SUCCESS", "MISSISSIPPI", "KOMBINATORIKA", "ALGORITM", "AAB", "TOSHKENT", "BANANA"];
+const WORDS = ["SUCCESS", "MISSISSIPPI", "KOMBINATORIKA", "ALGORITM", "AAB", "TOSHKENT", "BANANA", "GʻOʻZA"];
+/* So'zni harflarga ajratish. O yoki G dan keyingi apostrof (', ’, ‘, ʻ, ʼ, `) — oʻ/gʻ harfining qismi;
+   boshqa joydagi apostrof (tutuq belgisi) harf emas. Ixtiyoriy: sh, ch, ng — bitta harf. */
+const APOS = /['ʻʼ’‘`´]/;
+function letters(raw, dig) {
+  const s = raw.toUpperCase(), out = [];
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i], nx = s[i + 1] || "";
+    if ((ch === "O" || ch === "G") && APOS.test(nx)) { out.push(ch + "ʻ"); i++; continue; }
+    if (dig && ((ch === "S" || ch === "C") && nx === "H" || ch === "N" && nx === "G")) { out.push(ch + nx); i++; continue; }
+    if (/\p{L}/u.test(ch) && !APOS.test(ch)) out.push(ch);
+  }
+  return out;
+}
+const J = a => a.join(""); // ko'rsatish uchun
 const LIMIT = 5000;
-const state = { word: "SUCCESS", cur: [], rank: 0n, sbSel: null };
+const state = { word: [], cur: [], rank: 0n, sbSel: null, flip: 0 };
 
-const counter = w => { const c = {}; for (const ch of w) c[ch] = (c[ch] || 0) + 1; return c; };
+const counter = w => { const c = {}; for (const ch of w) c[ch] = (c[ch] || 0) + 1; return c; }; // w — harflar massivi
 function countAna(c) { const n = Object.values(c).reduce((a, b) => a + b, 0); return Object.values(c).reduce((r, k) => r / factB(k), factB(n)); }
 function generate(c, limit) {
   const keys = Object.keys(c).sort(), n = Object.values(c).reduce((a, b) => a + b, 0), out = [], path = [];
@@ -141,7 +160,7 @@ function generate(c, limit) {
   (function rec() {
     calls++;
     if (out.length >= limit) return;
-    if (path.length === n) { out.push(path.join("")); return; }
+    if (path.length === n) { out.push(path.slice()); return; }
     for (const ch of keys) if (c[ch] > 0) { c[ch]--; path.push(ch); rec(); path.pop(); c[ch]++; }
   })();
   return { out, calls };
@@ -149,7 +168,7 @@ function generate(c, limit) {
 function nextPerm(a) { let i = a.length - 2; while (i >= 0 && a[i] >= a[i + 1]) i--; if (i < 0) return false; let j = a.length - 1; while (a[j] <= a[i]) j--; [a[i], a[j]] = [a[j], a[i]]; for (let l = i + 1, r = a.length - 1; l < r; l++, r--) [a[l], a[r]] = [a[r], a[l]]; return true; }
 function prevPerm(a) { let i = a.length - 2; while (i >= 0 && a[i] <= a[i + 1]) i--; if (i < 0) return false; let j = a.length - 1; while (a[j] >= a[i]) j--; [a[i], a[j]] = [a[j], a[i]]; for (let l = i + 1, r = a.length - 1; l < r; l++, r--) [a[l], a[r]] = [a[r], a[l]]; return true; }
 function rankOf(a) { // leksikografik tartib raqami (0 dan)
-  const c = counter(a.join("")); let r = 0n;
+  const c = counter(a); let r = 0n;
   for (let i = 0; i < a.length; i++) {
     for (const ch of Object.keys(c).sort()) { if (ch >= a[i]) break; if (c[ch] > 0) { c[ch]--; r += countAna(c); c[ch]++; } }
     c[a[i]]--; if (!c[a[i]]) delete c[a[i]];
@@ -160,26 +179,34 @@ function rankOf(a) { // leksikografik tartib raqami (0 dan)
 $("presets").innerHTML = WORDS.map(w => `<button data-w="${w}">${w}</button>`).join("");
 $("presets").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { $("word").value = b.dataset.w; setWord(); } });
 $("word").addEventListener("input", setWord);
+$("uzDig").addEventListener("change", setWord);
 function setWord() {
-  const w = $("word").value.toUpperCase().replace(/[^\p{L}]/gu, "");
-  if (!w.length) { $("err").textContent = "Kamida bitta harf kiriting"; return; }
-  $("err").textContent = "";
-  state.word = w.slice(0, 16); state.cur = [...state.word].sort(); state.rank = 0n;
+  const all = letters($("word").value, $("uzDig").checked);
+  if (!all.length) { $("err").textContent = "Kamida bitta harf kiriting"; return; }
+  $("err").textContent = all.length > 16 ? "Faqat dastlabki 16 ta harf olindi" : "";
+  state.word = all.slice(0, 16); state.cur = state.word.slice().sort(); state.rank = 0n;
   render();
 }
-const step = f => { const a = state.cur.slice(); if (f(a)) { state.cur = a; state.rank = rankOf(a); renderWalk(); } };
+const step = f => { const a = state.cur.slice(); if (f(a)) { state.cur = a; state.rank = rankOf(a); renderWalk(true); } };
 $("nextBtn").addEventListener("click", () => step(nextPerm));
 $("prevBtn").addEventListener("click", () => step(prevPerm));
-$("firstBtn").addEventListener("click", () => { state.cur = [...state.word].sort(); state.rank = 0n; renderWalk(); });
-$("rndBtn").addEventListener("click", () => { const a = [...state.word]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } state.cur = a; state.rank = rankOf(a); renderWalk(); });
+$("firstBtn").addEventListener("click", () => { state.cur = state.word.slice().sort(); state.rank = 0n; renderWalk(true); });
+$("rndBtn").addEventListener("click", () => { const a = shuffle(state.word.slice()); state.cur = a; state.rank = rankOf(a); renderWalk(true); });
 $("filter").addEventListener("input", renderList);
 
-function renderWalk() {
-  const orig = [...state.word];
-  $("tiles").innerHTML = state.cur.map((ch, i) => `<span class="${ch !== orig[i] ? "ch" : ""}">${esc(ch)}</span>`).join("");
-  $("rankLbl").textContent = `№ ${fmt(state.rank + 1n)} / ${fmt(countAna(counter(state.word)))}${state.cur.join("") === state.word ? " · asl so'z" : ""}`;
+let shownCur = [];
+function renderWalk(scroll) {
+  const orig = state.word, f = state.flip ^= 1;
+  // o'rni o'zgargan harflar "ag'dariladi" (ikki xil animatsiya nomi navbatlashadi — har qadamda qayta boshlanadi)
+  patch($("tiles"), state.cur.map((ch, i) => `<span data-pk="t${i}" class="${ch !== orig[i] ? "ch" : ""} ${shownCur.length === state.cur.length && shownCur[i] !== ch ? "f" + f : ""}">${esc(ch)}</span>`).join(""));
+  shownCur = state.cur.slice();
+  $("rankLbl").textContent = `№ ${fmt(state.rank + 1n)} / ${fmt(countAna(counter(state.word)))}${state.cur.every((x, i) => x === state.word[i]) ? " · asl so'z" : ""}`;
+  // jadvaldagi qator tartib raqami bo'yicha topiladi (generator ham leksikografik tartibda yaratadi)
   document.querySelectorAll("#list tr.sel").forEach(t => t.classList.remove("sel"));
-  const tr = document.querySelector(`#list tr[data-w="${state.cur.join("")}"]`); if (tr) tr.classList.add("sel");
+  const tr = document.querySelector(`#list tr[data-i="${state.rank}"]`); if (!tr) return;
+  tr.classList.add("sel");
+  if (scroll) { const wrap = $("list").parentElement, r = tr.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+    if (r.top < wr.top + 34 || r.bottom > wr.bottom) wrap.scrollBy({ top: r.top - wr.top - wrap.clientHeight / 2, behavior: "smooth" }); }
 }
 
 const ct = tipper($("cWrap"), $("tip"));
@@ -191,7 +218,7 @@ let gen = null;
 function render() {
   const w = state.word, c = counter(w), n = w.length, total = countAna(c), keys = Object.keys(c).sort();
   const div = Object.values(c).reduce((a, k) => a * factB(k), 1n);
-  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.w === w));
+  document.querySelectorAll("#presets button").forEach(b => b.classList.toggle("on", b.dataset.w === $("word").value.trim().toUpperCase()));
   $("freq").innerHTML = keys.map(k => `<span><b>${esc(k)}</b> × ${c[k]}</span>`).join("");
   $("kAna").textContent = big(total);
   $("kFact").textContent = big(factB(n)); $("kFactL").textContent = `${n}! — harflar har xil bo'lsa`;
@@ -209,7 +236,7 @@ function render() {
   // Birinchi harf
   chartRows = keys.map(k => ({ ch: k, v: total * BigInt(c[k]) / BigInt(n) }));
   barChart($("chart"), { labels: keys, values: chartRows.map(r => Number(r.v)), xlabel: "Birinchi harf", yfmt: v => big(Math.round(v), 9) });
-  $("chartTitle").textContent = `Birinchi harf bo'yicha taqsimot · ${w}`;
+  $("chartTitle").textContent = `Birinchi harf bo'yicha taqsimot · ${J(w)}`;
   $("chartNote").innerHTML = `Birinchi o'ringa <b>${keys[0]}</b> qo'yilsa, qolgan ${n - 1} harfning anagrammalari qoladi. Umumiy qoida: <b>P̄ · n<sub>i</sub>/n</b>. ` +
     `Ustunlar yig'indisi = ${big(total)} (qo'shish qoidasi). Generator va leksikografik tartib aynan shu rekursiyaga tayanadi.`;
 
@@ -220,30 +247,34 @@ function render() {
   rows += `<tr class="total"><td>Jami</td><td class="mono">${n}</td><td class="n">${big(div)}</td></tr>`;
   $("steps").innerHTML = rows;
   $("stepsNote").innerHTML = `Avval barcha harflarni har xil deb ${n}! ta tartib sanaymiz. Har bir haqiqiy so'z bu sanoqda ${big(div)} marta takrorlangan
-    (bir xil harflar o'zaro joy almashsa so'z o'zgarmaydi), shuning uchun bo'lamiz. ${pal > 0n ? `Palindromlar: chap yarmi ${Math.floor(n / 2)} harfning anagrammasi, ${big(pal)} ta.` : "Toq marta uchraydigan harflar ikkitadan ko'p, shuning uchun palindrom anagramma yo'q."}`;
+    (bir xil harflar o'zaro joy almashsa so'z o'zgarmaydi), shuning uchun bo'lamiz. ${pal > 0n ? `Palindromlar: chap yarmi ${Math.floor(n / 2)} harfning anagrammasi, ${big(pal)} ta.` : `Toq marta uchraydigan harflar ${odd} ta — bittadan ko'p (palindromda faqat o'rtadagi harf toq marta bo'lishi mumkin), shuning uchun palindrom anagramma yo'q.`}`;
   $("genNote").innerHTML = `Oddiy o'rin almashtirishdagi "ishlatilgan" massivi o'rniga <b>harf → qolgan soni</b> xaritasi ishlatiladi. Shu sababli bir xil so'z ikki marta yaratilmaydi:
-    ${w} uchun generator ${fmt(gen.calls)} ta chaqiruv bilan ${full ? "barcha" : "birinchi " + fmt(LIMIT)} anagrammani yaratdi, oddiy usul esa ${big(factB(n))} ta ketma-ketlikni ko'rib chiqishi kerak edi.`;
+    ${J(w)} uchun generator ${fmt(gen.calls)} ta chaqiruv bilan ${full ? "barcha" : "birinchi " + fmt(LIMIT)} anagrammani yaratdi, oddiy usul esa ${big(factB(n))} ta ketma-ketlikni ko'rib chiqishi kerak edi.`;
 
-  renderList(); renderWalk(); renderSB();
+  shownCur = []; renderList(); renderSB();
 }
 
 function renderList() {
-  const f = $("filter").value.trim().toUpperCase();
-  let re = null; try { re = f ? new RegExp(f) : null; } catch (e) { re = null; }
+  // naqsh katta harfga o'tkazilmaydi: \d, \s, \w kabi belgilar ma'nosini yo'qotardi (\d → \D); o'rniga "i" bayrog'i
+  const f = $("filter").value.trim();
+  let re = null, bad = false; try { re = f ? new RegExp(f, "iu") : null; } catch (e) { re = null; bad = true; }
   let h = `<thead><tr><th class="l">#</th><th class="l">Anagramma</th><th class="c">Asl so'zdan farq (o'rin)</th><th class="c">Palindrommi</th></tr></thead><tbody>`, shown = 0;
   const w = state.word;
   gen.out.forEach((a, i) => {
-    if (re && !re.test(a)) return;
+    const s = J(a);
+    if (re && !re.test(s)) return;
     if (shown++ >= 2000) return;
-    const diff = [...a].filter((ch, j) => ch !== w[j]).length;
-    h += `<tr data-w="${esc(a)}" data-i="${i}"><td class="l">${i + 1}</td><td class="l">${esc(a)}</td><td class="c">${diff}</td><td class="c">${a === [...a].reverse().join("") ? "ha" : "—"}</td></tr>`;
+    const diff = a.filter((ch, j) => ch !== w[j]).length;
+    h += `<tr data-i="${i}"><td class="l">${i + 1}</td><td class="l">${esc(s)}</td><td class="c">${diff}</td><td class="c">${a.every((x, j) => x === a[a.length - 1 - j]) ? "ha" : "—"}</td></tr>`;
   });
   $("list").innerHTML = h + "</tbody>";
-  const total = countAna(counter(w));
-  $("listTitle").textContent = `Barcha anagrammalar · ${big(total)} ta${BigInt(gen.out.length) < total ? ` (birinchi ${fmt(LIMIT)} tasi)` : ""}`;
-  $("listCount").textContent = `${fmt(shown)} ta mos qator${shown > 2000 ? " (2 000 tasi ko'rsatildi)" : ""}`;
+  const total = countAna(counter(w)), partial = BigInt(gen.out.length) < total;
+  $("listTitle").textContent = `Barcha anagrammalar · ${big(total)} ta${partial ? ` (birinchi ${fmt(LIMIT)} tasi)` : ""}`;
+  $("listCount").textContent = bad ? "Filtr ifodasi noto'g'ri (RegExp)" :
+    `${fmt(shown)} ta mos qator${shown > 2000 ? " (2 000 tasi ko'rsatildi)" : ""}${re && partial ? ` · filtr faqat yaratilgan birinchi ${fmt(LIMIT)} ta ichida qidiradi` : ""}`;
+  renderWalk();
 }
-$("list").addEventListener("click", e => { const tr = e.target.closest("tr[data-w]"); if (!tr) return; state.cur = [...tr.dataset.w]; state.rank = BigInt(tr.dataset.i); renderWalk(); });
+$("list").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (!tr) return; const i = +tr.dataset.i; state.cur = gen.out[i].slice(); state.rank = BigInt(i); renderWalk(); });
 
 /* ---------- Yulduzcha va tayoqcha ---------- */
 function renderSB(newSel) {
@@ -258,7 +289,7 @@ function renderSB(newSel) {
     state.sbSel = sel;
   }
   const s = state.sbSel;
-  $("sb").innerHTML = s.map(x => `<span class="s">${"★".repeat(x)}</span>`).join(`<span class="b">|</span>`) || "—";
+  $("sb").innerHTML = s.map((x, i) => `<span class="s" style="animation-delay:${i * 70}ms">${"★".repeat(x)}</span>`).join(`<span class="b">|</span>`) || "—";
   $("sbl").innerHTML = s.map((x, i) => `<span>${i + 1}-tur: ${x}</span>`).join("");
   const Cb = binomB(n + k - 1, k);
   $("sbNote").innerHTML = `${k} ta yulduzcha (shirinlik) va ${n - 1} ta tayoqcha (turlar chegarasi) jami ${n + k - 1} ta o'rinni egallaydi. Tayoqchalar o'rnini tanlash yetarli:

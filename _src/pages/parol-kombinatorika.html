@@ -16,11 +16,12 @@
 .check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .pw { font: 600 20px var(--f-mono); padding: 10px 12px; background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; overflow-wrap: anywhere; min-height: 48px; margin-top: 10px; }
-.pw i { font-style: normal; }
+.pw i { font-style: normal; display: inline-block; animation: rise-in .3s ease-out backwards; animation-delay: calc(var(--i, 0) * 28ms); }
+.pw .warn { font: 14px var(--f-body); color: var(--hl); }
 .pw .g0 { color: var(--ink); } .pw .g1 { color: var(--accent); } .pw .g2 { color: var(--hl); } .pw .g3 { color: var(--ok); }
 svg.tree { width: 100%; height: auto; display: block; }
-svg.tree line { stroke: var(--line); stroke-width: 1.2; }
-svg.tree circle { stroke: var(--panel); stroke-width: 1.5; }
+svg.tree line { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 1; animation: draw .45s ease-out backwards; }
+svg.tree circle { stroke: var(--panel); stroke-width: 1.5; animation: pop-in .3s ease-out backwards; transform-box: fill-box; transform-origin: center; }
 svg.tree text { font: 11px var(--f-mono); fill: var(--muted); }
 .cnt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .cnt label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
@@ -49,7 +50,7 @@ svg.tree text { font: 11px var(--f-mono); fill: var(--muted); }
       <label for="lenNum">Parol uzunligi (L)</label>
       <div class="row">
         <input type="number" id="lenNum" min="1" max="32" value="8">
-        <input type="range" id="lenRange" min="1" max="24" value="8" aria-label="Uzunlik">
+        <input type="range" id="lenRange" min="1" max="32" value="8" aria-label="Uzunlik">
       </div>
       <div class="err" id="err"></div>
     </div>
@@ -142,6 +143,7 @@ const GROUPS = [
   { name: "Maxsus belgilar", sh: "!@#…", chars: range(33, 47) + range(58, 64) + range(91, 96) + range(123, 126) }
 ];
 const state = { on: [true, false, true, false], L: 8 };
+const LMAX = 32; // kiritish, slayder, grafik va jadval — hammasi bir xil chegarada
 
 function count(L, on, atLeast) {
   const gs = GROUPS.filter((_, i) => on[i]), n = gs.reduce((a, g) => a + g.chars.length, 0);
@@ -187,14 +189,18 @@ $("lenRange").addEventListener("input", e => { state.L = +e.target.value; $("err
 ["t1", "t2", "t3"].forEach(id => $(id).addEventListener("input", drawTree));
 
 $("genBtn").addEventListener("click", () => {
-  const gs = GROUPS.map((g, i) => ({ ...g, i })).filter(g => state.on[g.i]), all = gs.map(g => g.chars).join("");
-  const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
-  let pw;
-  for (let t = 0; t < 500; t++) {
+  const gs = GROUPS.map((g, i) => ({ ...g, i })).filter(g => state.on[g.i]), all = gs.map(g => g.chars).join(""), at = $("atLeast").checked;
+  // shart bajarilmaydigan holatni jim o'tkazib yubormaymiz
+  if (at && state.L < gs.length) { $("pw").innerHTML = `<span class="warn">L = ${state.L} &lt; ${gs.length} ta guruh: har bir guruhdan kamida bitta belgi qo'yib bo'lmaydi — bunday parollar soni 0.</span>`; return; }
+  // modul siljishisiz (rejection sampling) tasodifiy indeks
+  const rnd = n => { const a = new Uint32Array(1), lim = 2 ** 32 - 2 ** 32 % n; do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
+  let pw, ok = false;
+  for (let t = 0; t < 20000 && !ok; t++) {
     pw = Array.from({ length: state.L }, () => all[rnd(all.length)]);
-    if (!$("atLeast").checked || gs.every(g => pw.some(c => g.chars.includes(c)))) break;
+    ok = !at || gs.every(g => pw.some(c => g.chars.includes(c)));
   }
-  $("pw").innerHTML = pw.map(c => `<i class="g${GROUPS.findIndex(g => g.chars.includes(c))}">${esc(c)}</i>`).join("");
+  $("pw").innerHTML = pw.map((c, k) => `<i style="--i:${k}" class="g${GROUPS.findIndex(g => g.chars.includes(c))}">${esc(c)}</i>`).join("") +
+    (ok ? "" : `<br><span class="warn">Shartni qanoatlantiruvchi parol topilmadi.</span>`);
 });
 
 /* ---------- Grafik ---------- */
@@ -203,9 +209,9 @@ function drawChart() {
   const at = $("atLeast").checked, up = $("upTo").checked, speed = +$("speed").value;
   const minL = at ? state.on.filter(Boolean).length : 1;
   chartData = [];
-  for (let L = 1; L <= 24; L++) { const N = L < minL && !up ? 0n : totalOf(L, state.on, at, up); chartData.push({ L, N, bits: N > 0n ? log2B(N) : 0 }); }
+  for (let L = 1; L <= LMAX; L++) { const N = L < minL && !up ? 0n : totalOf(L, state.on, at, up); chartData.push({ L, N, bits: N > 0n ? log2B(N) : 0 }); }
   barChart($("chart"), {
-    labels: chartData.map(d => d.L), values: chartData.map(d => d.bits), sel: state.L - 1, ymin: 90, xlabel: "Parol uzunligi L",
+    labels: chartData.map(d => d.L), values: chartData.map(d => d.bits), sel: state.L - 1, ymin: 90, xlabel: "Parol uzunligi L", maxLabels: 16,
     yfmt: v => v.toFixed(0),
     extra: ({ L, cw, y }) => `<line class="dash" x1="${L}" x2="${L + cw}" y1="${y(80)}" y2="${y(80)}"/><text x="${L + cw - 4}" y="${y(80) - 5}" text-anchor="end">80 bit</text>`
   });
@@ -223,17 +229,18 @@ $("chart").addEventListener("click", e => { const i = e.target.dataset && e.targ
 /* ---------- Variantlar daraxti ---------- */
 function drawTree() {
   const k = ["t1", "t2", "t3"].map(id => Math.max(1, Math.min(5, +$(id).value || 1)));
-  const leaves = k[0] * k[1] * k[2], W = 520, H = 230, colX = [30, 170, 310, 450];
+  // barglar ustma-ust tushmasligi uchun balandlik barglar soniga qarab o'sadi (5×5×5 = 125 barg)
+  const leaves = k[0] * k[1] * k[2], gap = leaves > 60 ? 4.6 : 7, W = 520, H = Math.max(230, Math.round(leaves * gap + 24)), colX = [30, 170, 310, 450];
   const cols = ["var(--accent)", "var(--hl)", "var(--ok)"];
   let g = "", lvl = [[{ y: H / 2 }]];
   for (let d = 0; d < 3; d++) {
     const cnt = lvl[d].length * k[d], next = [];
     for (let i = 0; i < cnt; i++) next.push({ y: 12 + (H - 24) * (cnt === 1 ? .5 : i / (cnt - 1)), p: Math.floor(i / k[d]), c: i % k[d] });
-    next.forEach(nd => g += `<line x1="${colX[d]}" y1="${lvl[d][nd.p].y}" x2="${colX[d + 1]}" y2="${nd.y}"/>`);
+    next.forEach(nd => g += `<line pathLength="1" style="animation-delay:${(d * .35).toFixed(2)}s" x1="${colX[d]}" y1="${lvl[d][nd.p].y}" x2="${colX[d + 1]}" y2="${nd.y}"/>`);
     lvl.push(next);
   }
   g += `<circle cx="${colX[0]}" cy="${H / 2}" r="6" style="fill:var(--ink)"/>`;
-  for (let d = 1; d <= 3; d++) lvl[d].forEach(nd => g += `<circle cx="${colX[d]}" cy="${nd.y}" r="${d === 3 ? 3.5 : 5}" style="fill:${cols[d - 1]}"><title>${nd.c + 1}</title></circle>`);
+  for (let d = 1; d <= 3; d++) lvl[d].forEach(nd => g += `<circle cx="${colX[d]}" cy="${nd.y}" r="${d === 3 ? (leaves > 60 ? 2 : 3.5) : 5}" style="fill:${cols[d - 1]};animation-delay:${(d * .35 - .05).toFixed(2)}s"><title>${nd.c + 1}</title></circle>`);
   ["Futbolka", "Shim", "Tufli"].forEach((t, d) => g += `<text x="${colX[d + 1]}" y="${H + 14}" text-anchor="middle">${t} (${k[d]})</text>`);
   $("tree").setAttribute("viewBox", `0 0 ${W} ${H + 20}`);
   $("tree").innerHTML = g;
@@ -245,7 +252,7 @@ function drawTree() {
 function render(sync = true) {
   const L = state.L, at = $("atLeast").checked, up = $("upTo").checked, speed = +$("speed").value;
   if (sync) $("lenNum").value = L;
-  $("lenRange").value = Math.min(L, 24);
+  $("lenRange").value = Math.min(L, LMAX);
   const gs = GROUPS.filter((_, i) => state.on[i]), n = alpha();
   const N = totalOf(L, state.on, at, up), Nall = totalOf(L, state.on, false, up), bits = log2B(N);
   $("kN").textContent = big(N, 13);
@@ -254,19 +261,14 @@ function render(sync = true) {
   $("kBits").textContent = N > 0n ? bits.toFixed(1) : "0";
   $("kTime").textContent = N > 0n ? human(Number(N) / 2 / speed) : "—";
 
-  // Bevosita sanash (kichik holat) bilan tekshirish
+  // Bevosita sanash (kichik holat) bilan tekshirish; "1…L" rejimida har bir uzunlik alohida sanaladi
+  const all = gs.map(g => g.chars).join(""), grp = [...all].map(c => gs.findIndex(g => g.chars.includes(c)));
+  const bruteL = l => { let cnt = 0; const total = n ** l; for (let t = 0; t < total; t++) { if (!at) { cnt++; continue; } let x = t, mask = 0; for (let p = 0; p < l; p++) { mask |= 1 << grp[x % n]; x = Math.floor(x / n); } if (mask === (1 << gs.length) - 1) cnt++; } return cnt; };
+  const work = up ? Array.from({ length: L }, (_, i) => n ** (i + 1)).reduce((a, b) => a + b, 0) : n ** L;
   let brute = null;
-  if (Math.pow(n, L) <= 2e5 && !up) {
-    brute = 0; const all = gs.map(g => g.chars).join(""), idx = new Array(L).fill(0);
-    const total = Math.pow(n, L);
-    for (let t = 0; t < total; t++) {
-      let x = t, ok = true;
-      if (at) { const seen = new Set(); for (let p = 0; p < L; p++) { const c = all[x % n]; x = Math.floor(x / n); seen.add(gs.findIndex(g => g.chars.includes(c))); } ok = seen.size === gs.length; }
-      if (ok) brute++;
-    }
-  }
+  if (work <= 2e5) brute = up ? Array.from({ length: L }, (_, i) => bruteL(i + 1)).reduce((a, b) => a + b, 0) : bruteL(L);
   $("verify").innerHTML = `<span class="chip">Formula = ${big(N)}</span>` +
-    (brute !== null ? `<span class="chip ${BigInt(brute) === N ? "ok" : "bad"}">To'liq sanash = ${fmt(brute)} ${BigInt(brute) === N ? "✓" : "✗"}</span>` : `<span class="chip">To'liq sanash: n${sup("L")} > 200 000, o'tkazib yuborildi</span>`) +
+    (brute !== null ? `<span class="chip ${BigInt(brute) === N ? "ok" : "bad"}">To'liq sanash = ${fmt(brute)} ${BigInt(brute) === N ? "✓" : "✗"}</span>` : `<span class="chip">To'liq sanash: ${up ? `Σ n${sup("l")}` : `n${sup("L")}`} > 200 000, o'tkazib yuborildi</span>`) +
     (at ? `<span class="chip">Shartsiz = ${big(Nall)} · ulush ${(Number(N) / Number(Nall) * 100).toFixed(1)}%</span>` : "");
 
   drawChart();
@@ -306,7 +308,7 @@ function render(sync = true) {
     <dt>Bitta belgi</dt><dd>log₂ ${n} = ${Math.log2(n).toFixed(3)} bit</dd>
     <dt>N</dt><dd>${big(N, 30)}</dd>
     <dt>Raqamlar soni</dt><dd>${N.toString().length} xonali son</dd>
-    <dt>80 bit uchun kerak</dt><dd>L ≥ ${Math.ceil(80 / Math.log2(n))} belgi</dd>
+    <dt>80 bit uchun kerak</dt><dd>L ≥ ${Math.ceil(80 / Math.log2(n))} belgi${at ? " (shartsiz hisobda)" : ""}</dd>
     <dt>Eng yomon holat</dt><dd>${human(Number(N) / speed)}</dd>
     <dt>1 yilda tekshiriladi</dt><dd>${big(BigInt(Math.round(speed * yearSec)))} parol</dd>
     <dt>Faqat 0–9, L=4</dt><dd>10⁴ = 10 000 (bank PIN-kodi)</dd>`;
